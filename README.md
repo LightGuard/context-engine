@@ -11,7 +11,7 @@ Build a Python-backed context engine that gives coding agents durable, provenanc
 - Evidence must be traceable.
 - Unknowns are first-class.
 - Uncertainty drives investigation.
--Agents receive useful affordances rather than giant instruction dumps.
+- Agents receive useful affordances rather than giant instruction dumps.
 - Deterministic state and evidence rules constrain LLM reasoning.
 - Generated projections are views, not canonical memory.
 - MCP is an interface boundary, not the core engine.
