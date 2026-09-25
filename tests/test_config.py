@@ -16,7 +16,7 @@ def test_defaults_use_current_directory_and_agent_database(tmp_path: Path) -> No
     assert settings.database == (tmp_path / ".agent/context.db").resolve()
 
 
-def test_toml_then_environment_precedence(tmp_path: Path) -> None:
+def test_environment_overrides_toml(tmp_path: Path) -> None:
     repository = tmp_path / "repository"
     repository.mkdir()
     config = tmp_path / ".context-engine.toml"
@@ -31,7 +31,7 @@ def test_toml_then_environment_precedence(tmp_path: Path) -> None:
     )
 
     assert settings.repository == repository.resolve()
-    assert settings.database == (repository / "from-file.db").resolve()
+    assert settings.database == (repository / "from-env.db").resolve()
 
 
 def test_cli_values_override_file_and_environment(tmp_path: Path) -> None:
