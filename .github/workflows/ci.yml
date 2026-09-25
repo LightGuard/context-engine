@@ -5,7 +5,7 @@ on:
   pull_request:
 
 jobs:
-  repository-check:
+  test:
     runs-on: ubuntu-latest
 
     steps:
@@ -18,11 +18,11 @@ jobs:
       - name: Install Python
         run: uv python install 3.12
 
-      - name: Generate lockfile
-        run: uv lock
+      - name: Install dependencies
+        run: uv sync --frozen
 
-      - name: Upload generated lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-uv-lock
-          path: uv.lock
+      - name: Run tests
+        run: uv run pytest
+
+      - name: Smoke test CLI
+        run: uv run context-engine --help
