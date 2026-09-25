@@ -43,6 +43,12 @@ uv run context-engine --help
 uv run context-engine --version
 ```
 
+A normal invocation resolves configuration and initializes the configured SQLite operational database:
+
+```bash
+uv run context-engine
+```
+
 The equivalent module entry point is:
 
 ```bash
@@ -67,14 +73,14 @@ The initial package establishes these architectural boundaries without implement
 
 - `context_engine.domain` — domain model and rules
 - `context_engine.persistence` — persistence boundary
-- `context_engine.persistence.sqlite` — future SQLite adapter boundary
+- `context_engine.persistence.sqlite` — SQLite adapter and operational-store infrastructure
 - `context_engine.observation` — repository/environment observation boundary
 - `context_engine.investigation` — investigation boundary
 - `context_engine.context` — context retrieval/distillation boundary
 - `context_engine.affordances` — affordance boundary
 - `context_engine.cli` — command-line and composition boundary
 
-Issue #1 establishes the runnable foundation only. SQLite behavior, configuration semantics, domain models, investigation logic, context retrieval, affordance generation, and agent integration are implemented by later issues.
+Issue #1 established the runnable foundation. Issue #2 established runtime configuration. Issue #3 establishes SQLite persistence infrastructure; entity-specific repositories and domain behavior belong to subsequent issues.
 
 
 ## Configuration
@@ -105,3 +111,12 @@ database = ".agent/context.db"
 An explicitly supplied `--config` file must exist and contain valid TOML. The default `.context-engine.toml` is optional.
 
 Configuration can be tested without process-global mutation by passing explicit values and environment mappings to the configuration API. Database parent directories are created when configuration is consumed by the CLI; actual database initialization belongs to the SQLite persistence issue.
+
+
+### SQLite persistence
+
+The operational store uses the Python standard library `sqlite3` module; no external SQLite driver or migration framework is required. Database initialization is automatic and idempotent. Schema version is tracked with SQLite `PRAGMA user_version`, and migrations are applied in deterministic order, one transaction per migration. An unsupported schema version fails rather than being silently accepted.
+
+Every connection enables foreign-key enforcement and WAL journal mode. Persistence owns connection cleanup and transaction commit/rollback. Persisted timestamps use canonical UTC ISO 8601 text with a `Z` suffix.
+
+The initial schema contains only persistence metadata infrastructure. Entity-specific tables and repositories are added by later issues.
