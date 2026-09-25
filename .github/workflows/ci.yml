@@ -5,13 +5,24 @@ on:
   pull_request:
 
 jobs:
-  repository-check:
+  test:
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify repository checkout
-        run: |
-          test -f README.md
-          test -d .github/workflows
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run tests
+        run: uv run pytest
+
+      - name: Smoke test CLI
+        run: uv run context-engine --help
