@@ -82,8 +82,9 @@ Issue #1 establishes the runnable foundation only. SQLite behavior, configuratio
 Runtime configuration uses deterministic precedence:
 
 1. application defaults;
-2. optional `.context-engine.toml` values and environment variables;
-3. CLI options.
+2. optional `.context-engine.toml` values;
+3. environment variables;
+4. CLI options.
 
 The supported settings are:
 
