@@ -19,3 +19,59 @@ Build a Python-backed context engine that gives coding agents durable, provenanc
 - Graph relationships are first-class even though storage is relational.
 - Token usage and avoided tool work are measurable engineering outcomes.
 - Build vertically before expanding horizontally.
+
+
+## Development
+
+Context Engine targets Python 3.12+ and uses uv for project and environment management.
+
+### Setup
+
+Install Python 3.12 and sync the project:
+
+```bash
+uv python install 3.12
+uv sync --frozen
+```
+
+### CLI
+
+Run the CLI with:
+
+```bash
+uv run context-engine --help
+uv run context-engine --version
+```
+
+The equivalent module entry point is:
+
+```bash
+uv run python -m context_engine --help
+```
+
+### Tests
+
+Run the test suite with:
+
+```bash
+uv run pytest
+```
+
+### Runtime state
+
+Local operational state is reserved under `.agent/` and is intentionally excluded from source control.
+
+### Package boundaries
+
+The initial package establishes these architectural boundaries without implementing their future behavior:
+
+- `context_engine.domain` — domain model and rules
+- `context_engine.persistence` — persistence boundary
+- `context_engine.persistence.sqlite` — future SQLite adapter boundary
+- `context_engine.observation` — repository/environment observation boundary
+- `context_engine.investigation` — investigation boundary
+- `context_engine.context` — context retrieval/distillation boundary
+- `context_engine.affordances` — affordance boundary
+- `context_engine.cli` — command-line and composition boundary
+
+Issue #1 establishes the runnable foundation only. SQLite behavior, configuration semantics, domain models, investigation logic, context retrieval, affordance generation, and agent integration are implemented by later issues.
