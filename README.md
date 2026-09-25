@@ -71,7 +71,7 @@ Local operational state is reserved under `.agent/` and is intentionally exclude
 
 The initial package establishes these architectural boundaries without implementing their future behavior:
 
-- `context_engine.domain` — domain model and rules
+- `context_engine.domain` — domain vocabulary and invariants
 - `context_engine.persistence` — persistence boundary
 - `context_engine.persistence.sqlite` — SQLite adapter and operational-store infrastructure
 - `context_engine.observation` — repository/environment observation boundary
@@ -120,3 +120,12 @@ The operational store uses the Python standard library `sqlite3` module; no exte
 Every connection enables foreign-key enforcement and WAL journal mode. Persistence owns connection cleanup and transaction commit/rollback. Persisted timestamps use canonical UTC ISO 8601 text with a `Z` suffix.
 
 The initial schema contains only persistence metadata infrastructure. Entity-specific tables and repositories are added by later issues.
+
+
+### Core domain vocabulary
+
+Issue #4 establishes the domain-only models for Entity, Relationship, Investigation, Observation, Evidence, Finding, Affordance, and Provenance. They use opaque UUIDv4 identifiers on the Python 3.12 baseline because the standard library does not provide UUIDv7 generation at that version. Timestamps are timezone-aware and normalized to UTC.
+
+Observations and evidence require explicit provenance. Findings retain references to their supporting observations/evidence rather than replacing them. Domain records are immutable, preserving append-oriented historical semantics. Affordances contain action identity, rationale, investigation context, and generation context, but no execution status; execution/activity belongs to investigation action records in later work.
+
+The domain package has no dependency on SQLite or persistence implementation details. Persistence mapping remains an adapter concern.
