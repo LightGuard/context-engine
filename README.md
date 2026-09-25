@@ -75,3 +75,33 @@ The initial package establishes these architectural boundaries without implement
 - `context_engine.cli` — command-line and composition boundary
 
 Issue #1 establishes the runnable foundation only. SQLite behavior, configuration semantics, domain models, investigation logic, context retrieval, affordance generation, and agent integration are implemented by later issues.
+
+
+## Configuration
+
+Runtime configuration uses deterministic precedence:
+
+1. application defaults;
+2. optional `.context-engine.toml` values;
+3. environment variables;
+4. CLI options.
+
+The supported settings are:
+
+- `repository` / `CONTEXT_ENGINE_REPOSITORY` / `--repository`
+- `database` / `CONTEXT_ENGINE_DATABASE` / `--database`
+
+CLI options have highest precedence. The default repository is the current working directory. The default database is `<repository>/.agent/context.db`.
+
+Relative repository paths are resolved against the current working directory. Relative database paths are resolved against the resolved repository path. Explicitly supplied invalid repository paths fail rather than falling back to defaults.
+
+The optional configuration file is TOML:
+
+```toml
+repository = "../my-repository"
+database = ".agent/context.db"
+```
+
+An explicitly supplied `--config` file must exist and contain valid TOML. The default `.context-engine.toml` is optional.
+
+Configuration can be tested without process-global mutation by passing explicit values and environment mappings to the configuration API. Database parent directories are created when configuration is consumed by the CLI; actual database initialization belongs to the SQLite persistence issue.
