@@ -88,10 +88,13 @@ def resolve_settings(
             f"configuration file '{selected_config}' does not exist"
         )
 
-    repository_value = file_values.get(
-        "repository", environment.get(REPOSITORY_ENV)
-    )
-    database_value = file_values.get("database", environment.get(DATABASE_ENV))
+    repository_value = file_values.get("repository")
+    database_value = file_values.get("database")
+
+    if environment.get(REPOSITORY_ENV) is not None:
+        repository_value = environment[REPOSITORY_ENV]
+    if environment.get(DATABASE_ENV) is not None:
+        database_value = environment[DATABASE_ENV]
 
     if repository is not None:
         repository_value = str(repository)
