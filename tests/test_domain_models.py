@@ -101,3 +101,17 @@ def test_domain_models_use_utc_normalization() -> None:
     )
 
     assert finding.created_at.tzinfo is timezone.utc
+
+
+def test_domain_imports_without_persistence_module() -> None:
+    import subprocess
+    import sys
+
+    result = subprocess.run(
+        [sys.executable, "-c", "import context_engine.domain; import sys; assert not any(name.startswith('context_engine.persistence') for name in sys.modules)"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
