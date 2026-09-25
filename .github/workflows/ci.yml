@@ -11,7 +11,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify repository checkout
-        run: |
-          test -f README.md
-          test -d .github/workflows
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install 3.12
+
+      - name: Generate lockfile
+        run: uv lock
+
+      - name: Upload generated lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-uv-lock
+          path: uv.lock
