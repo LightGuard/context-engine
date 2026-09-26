@@ -97,24 +97,29 @@ def test_missing_investigation_returns_none(tmp_path: Path) -> None:
     assert repository.get(uuid4()) is None
 
 
-def test_create_is_atomic_when_intent_metadata_write_fails(tmp_path: Path) -> None:
+def test_create_is_atomic_when_a_later_write_fails(tmp_path: Path) -> None:
     database, repository = _repository(tmp_path)
-    intent = WorkItemIntent(
-        "azure_devops",
-        "12345",
-        "Process an order",
-        metadata={"duplicate": "first"},
+    investigation = Investigation(
+        WorkItemIntent(
+            "azure_devops",
+            "12345",
+            "Process an order",
+            metadata={"source": "local"},
+        )
     )
-    investigation = Investigation(intent)
 
     with database.transaction() as connection:
         connection.execute(
-            "INSERT INTO investigations (id, created_at) VALUES (?, ?)",
-            (str(investigation.id), investigation.created_at.isoformat().replace("+00:00", "Z")),
+            """
+            CREATE TRIGGER fail_after_intent_insert
+            AFTER INSERT ON work_item_intents
+            BEGIN
+                SELECT RAISE(ABORT, 'forced failure');
+            END
+            """
         )
 
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(sqlite3.IntegrityError, match="forced failure"):
         repository.create(investigation, _provenance())
 
-    assert repository.get(investigation.id) is not None
-    assert repository.get(investigation.id).intent.title == "Process an order"
+    assert repository.get(investigation.id) is None
