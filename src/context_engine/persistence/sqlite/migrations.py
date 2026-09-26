@@ -142,6 +142,61 @@ MIGRATIONS = (
             "CREATE INDEX IF NOT EXISTS idx_finding_support_source ON finding_support(support_type, support_id)",
         ),
     ),
+    Migration(
+        version=4,
+        statements=(
+            """
+            CREATE TABLE IF NOT EXISTS investigations (
+                id TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS work_item_intents (
+                investigation_id TEXT PRIMARY KEY REFERENCES investigations(id),
+                schema_version INTEGER NOT NULL,
+                provider TEXT NOT NULL,
+                work_item_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT,
+                captured_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS acceptance_criteria (
+                investigation_id TEXT NOT NULL REFERENCES investigations(id),
+                criterion_id TEXT NOT NULL,
+                text TEXT NOT NULL,
+                PRIMARY KEY (investigation_id, criterion_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS intent_metadata (
+                investigation_id TEXT NOT NULL REFERENCES investigations(id),
+                key TEXT NOT NULL,
+                value TEXT NOT NULL,
+                PRIMARY KEY (investigation_id, key)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS intent_provenance (
+                investigation_id TEXT NOT NULL REFERENCES investigations(id),
+                source_type TEXT NOT NULL,
+                source_id TEXT NOT NULL,
+                repository_id TEXT NOT NULL,
+                repository_state TEXT NOT NULL,
+                location TEXT,
+                content_hash TEXT,
+                PRIMARY KEY (
+                    investigation_id, source_type, source_id, repository_id,
+                    repository_state, location
+                )
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_work_item_intents_external ON work_item_intents(provider, work_item_id)",
+            "CREATE INDEX IF NOT EXISTS idx_intent_provenance_source ON intent_provenance(source_type, source_id)",
+        ),
+    ),
 )
 
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1].version if MIGRATIONS else 0
