@@ -72,18 +72,86 @@ MIGRATIONS = (
             "CREATE INDEX IF NOT EXISTS idx_relationship_provenance_source ON relationship_provenance(provenance_type, provenance_id)",
         ),
     ),
+    Migration(
+        version=3,
+        statements=(
+            """
+            CREATE TABLE IF NOT EXISTS observations (
+                id TEXT PRIMARY KEY,
+                content TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                observer_type TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS observation_provenance (
+                observation_id TEXT NOT NULL REFERENCES observations(id),
+                source_type TEXT NOT NULL,
+                source_id TEXT NOT NULL,
+                repository_id TEXT NOT NULL,
+                repository_state TEXT NOT NULL,
+                location TEXT,
+                content_hash TEXT,
+                PRIMARY KEY (observation_id, source_type, source_id, repository_id, repository_state, location)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS observation_investigations (
+                observation_id TEXT NOT NULL REFERENCES observations(id),
+                investigation_id TEXT NOT NULL,
+                PRIMARY KEY (observation_id, investigation_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS evidence (
+                id TEXT PRIMARY KEY,
+                captured_at TEXT NOT NULL,
+                content TEXT
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS evidence_provenance (
+                evidence_id TEXT NOT NULL REFERENCES evidence(id),
+                source_type TEXT NOT NULL,
+                source_id TEXT NOT NULL,
+                repository_id TEXT NOT NULL,
+                repository_state TEXT NOT NULL,
+                location TEXT,
+                content_hash TEXT,
+                PRIMARY KEY (evidence_id, source_type, source_id, repository_id, repository_state, location)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS findings (
+                id TEXT PRIMARY KEY,
+                statement TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS finding_support (
+                finding_id TEXT NOT NULL REFERENCES findings(id),
+                support_type TEXT NOT NULL CHECK (support_type IN ('observation', 'evidence')),
+                support_id TEXT NOT NULL,
+                PRIMARY KEY (finding_id, support_type, support_id)
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_observation_provenance_source ON observation_provenance(source_type, source_id)",
+            "CREATE INDEX IF NOT EXISTS idx_evidence_provenance_source ON evidence_provenance(source_type, source_id)",
+            "CREATE INDEX IF NOT EXISTS idx_observation_investigation ON observation_investigations(investigation_id)",
+            "CREATE INDEX IF NOT EXISTS idx_finding_support_source ON finding_support(support_type, support_id)",
+        ),
+    ),
 )
 
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1].version if MIGRATIONS else 0
 
 
 def utc_timestamp() -> str:
-    """Return a canonical UTC timestamp for persistence."""
     return datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
 def apply_migrations(connection: sqlite3.Connection) -> None:
-    """Apply all pending migrations, one transaction per migration."""
     _validate_migrations()
     current = int(connection.execute("PRAGMA user_version").fetchone()[0])
 

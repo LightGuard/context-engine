@@ -14,17 +14,24 @@ def test_initialize_creates_database_and_applies_schema(tmp_path) -> None:
     database.initialize()
 
     assert database.path.exists()
-    assert database.schema_version() == database.latest_schema_version == 2
+    assert database.schema_version() == database.latest_schema_version == 3
     with database.read() as connection:
-        assert connection.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'engine_metadata'"
-        ).fetchone() == ("engine_metadata",)
-        assert connection.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'entities'"
-        ).fetchone() == ("entities",)
-        assert connection.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'relationships'"
-        ).fetchone() == ("relationships",)
+        for table in (
+            "engine_metadata",
+            "entities",
+            "relationships",
+            "observations",
+            "observation_provenance",
+            "observation_investigations",
+            "evidence",
+            "evidence_provenance",
+            "findings",
+            "finding_support",
+        ):
+            assert connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+                (table,),
+            ).fetchone() == (table,)
 
 
 def test_initialize_is_idempotent(tmp_path) -> None:
@@ -134,6 +141,7 @@ def test_unsupported_schema_version_fails_actionably(tmp_path) -> None:
     with pytest.raises(MigrationError, match="Unsupported SQLite schema version 999"):
         with database.read() as connection:
             from context_engine.persistence.sqlite.migrations import apply_migrations
+
             apply_migrations(connection)
 
 

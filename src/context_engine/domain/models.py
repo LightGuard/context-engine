@@ -24,8 +24,6 @@ def _require_utc(value: datetime) -> datetime:
 
 
 def _new_id() -> UUID:
-    # Python 3.12 has no stdlib UUIDv7 generator. UUIDv4 is therefore the
-    # dependency-free MVP choice; the identifier remains opaque to the domain.
     return uuid4()
 
 
@@ -37,8 +35,6 @@ def _immutable_mapping(value: Mapping[str, str] | None) -> Mapping[str, str]:
 
 @dataclass(frozen=True, slots=True)
 class Entity:
-    """A generic durable object known to the engine."""
-
     entity_type: str
     id: UUID = field(default_factory=_new_id)
     created_at: datetime = field(default_factory=_utc_now)
@@ -53,8 +49,6 @@ class Entity:
 
 @dataclass(frozen=True, slots=True)
 class Relationship:
-    """A directed, historically durable assertion between domain objects."""
-
     source_id: UUID
     relationship_type: str
     target_id: UUID
@@ -69,24 +63,28 @@ class Relationship:
 
 @dataclass(frozen=True, slots=True)
 class Provenance:
-    """Domain-level information identifying the source of knowledge."""
+    """Required origin and repository-state identity for durable knowledge."""
 
     source_type: str
     source_id: str | None = None
+    repository_id: str | None = None
+    repository_state: str | None = None
     location: str | None = None
     content_hash: str | None = None
 
     def __post_init__(self) -> None:
         if not self.source_type.strip():
             raise ValueError("source_type must not be empty")
-        if self.source_id is None and self.location is None:
-            raise ValueError("provenance requires source_id or location")
+        if self.source_id is None or not self.source_id.strip():
+            raise ValueError("provenance requires source_id")
+        if self.repository_id is None or not self.repository_id.strip():
+            raise ValueError("provenance requires repository_id")
+        if self.repository_state is None or not self.repository_state.strip():
+            raise ValueError("provenance requires repository_state")
 
 
 @dataclass(frozen=True, slots=True)
 class Investigation:
-    """Durable identity and intent for an investigation."""
-
     intent: str
     id: UUID = field(default_factory=_new_id)
     created_at: datetime = field(default_factory=_utc_now)
@@ -100,8 +98,6 @@ class Investigation:
 
 @dataclass(frozen=True, slots=True)
 class Observation:
-    """A recorded observation, explicitly distinct from interpretation."""
-
     content: str
     provenance: tuple[Provenance, ...]
     id: UUID = field(default_factory=_new_id)
@@ -121,8 +117,6 @@ class Observation:
 
 @dataclass(frozen=True, slots=True)
 class Evidence:
-    """Traceable source material that can support an observation or finding."""
-
     provenance: Provenance
     id: UUID = field(default_factory=_new_id)
     captured_at: datetime = field(default_factory=_utc_now)
@@ -134,8 +128,6 @@ class Evidence:
 
 @dataclass(frozen=True, slots=True)
 class Finding:
-    """An interpretation derived from recorded observations and/or evidence."""
-
     statement: str
     observation_ids: tuple[UUID, ...] = ()
     evidence_ids: tuple[UUID, ...] = ()
@@ -154,12 +146,6 @@ class Finding:
 
 @dataclass(frozen=True, slots=True)
 class Affordance:
-    """A deterministic description of an available investigation action.
-
-    Execution state is intentionally absent. Selection and execution activity
-    belong to investigation action records rather than mutating this record.
-    """
-
     action: str
     rationale: str
     investigation_id: UUID
