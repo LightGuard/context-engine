@@ -56,10 +56,16 @@ def test_relationship_is_directed_and_has_independent_identity() -> None:
     assert first.id != second.id
 
 
-def test_investigation_records_intent_without_sqlite_dependency() -> None:
-    investigation = Investigation("Understand order processing")
+def test_investigation_records_structured_intent_without_sqlite_dependency() -> None:
+    intent = WorkItemIntent(
+        provider="azure_devops",
+        work_item_id="12345",
+        title="Understand order processing",
+    )
+    investigation = Investigation(intent)
 
-    assert investigation.intent == "Understand order processing"
+    assert investigation.intent == intent
+    assert investigation.intent.title == "Understand order processing"
     assert investigation.context_id is None
 
 
@@ -96,7 +102,13 @@ def test_finding_requires_supporting_records() -> None:
 
 
 def test_affordance_contains_generation_context_but_no_execution_state() -> None:
-    investigation = Investigation("Understand payment workflow")
+    investigation = Investigation(
+        WorkItemIntent(
+            provider="azure_devops",
+            work_item_id="12345",
+            title="Understand payment workflow",
+        )
+    )
     affordance = Affordance(
         action="inspect payment handler",
         rationale="The current findings leave the payment boundary uncertain.",
