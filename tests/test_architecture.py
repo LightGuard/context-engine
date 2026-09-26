@@ -30,7 +30,7 @@ def _module_name(path: Path) -> str:
 
 def _context_layer(module_name: str) -> str | None:
     parts = module_name.split(".")
-    if len(parts) < 2 or parts[0:2] != ["context_engine", parts[1]]:
+    if len(parts) < 2 or parts[0] != "context_engine":
         return None
     return parts[1]
 
@@ -112,6 +112,7 @@ def test_source_has_no_unapproved_external_runtime_dependencies() -> None:
     # This catches accidental additions before they become architectural
     # coupling rather than waiting for packaging/lockfile review.
     approved_top_level = {
+        "__future__",
         "argparse",
         "collections",
         "contextlib",
