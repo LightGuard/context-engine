@@ -69,7 +69,7 @@ Local operational state is reserved under `.agent/` and is intentionally exclude
 
 ### Package boundaries
 
-The initial package establishes these architectural boundaries without implementing their future behavior:
+The initial package establishes these architectural boundaries:
 
 - `context_engine.domain` — domain vocabulary and invariants
 - `context_engine.persistence` — persistence boundary
@@ -80,8 +80,7 @@ The initial package establishes these architectural boundaries without implement
 - `context_engine.affordances` — affordance boundary
 - `context_engine.cli` — command-line and composition boundary
 
-Issue #1 established the runnable foundation. Issue #2 established runtime configuration. Issue #3 establishes SQLite persistence infrastructure; entity-specific repositories and domain behavior belong to subsequent issues.
-
+Issue #1 established the runnable foundation. Issue #2 established runtime configuration. Issue #3 established SQLite persistence infrastructure. Issue #4 established the core domain vocabulary. Issue #5 adds the first durable graph persistence APIs.
 
 ## Configuration
 
@@ -110,17 +109,13 @@ database = ".agent/context.db"
 
 An explicitly supplied `--config` file must exist and contain valid TOML. The default `.context-engine.toml` is optional.
 
-Configuration can be tested without process-global mutation by passing explicit values and environment mappings to the configuration API. Database parent directories are created when configuration is consumed by the CLI; actual database initialization belongs to the SQLite persistence issue.
-
+Configuration can be tested without process-global mutation by passing explicit values and environment mappings to the configuration API. Database parent directories are created when configuration is consumed by the CLI; actual database initialization belongs to the SQLite persistence layer.
 
 ### SQLite persistence
 
 The operational store uses the Python standard library `sqlite3` module; no external SQLite driver or migration framework is required. Database initialization is automatic and idempotent. Schema version is tracked with SQLite `PRAGMA user_version`, and migrations are applied in deterministic order, one transaction per migration. An unsupported schema version fails rather than being silently accepted.
 
 Every connection enables foreign-key enforcement and WAL journal mode. Persistence owns connection cleanup and transaction commit/rollback. Persisted timestamps use canonical UTC ISO 8601 text with a `Z` suffix.
-
-The initial schema contains only persistence metadata infrastructure. Entity-specific tables and repositories are added by later issues.
-
 
 ### Core domain vocabulary
 
@@ -129,3 +124,18 @@ Issue #4 establishes the domain-only models for Entity, Relationship, Investigat
 Observations and evidence require explicit provenance. Findings retain references to their supporting observations/evidence rather than replacing them. Domain records are immutable, preserving append-oriented historical semantics. Affordances contain action identity, rationale, investigation context, and generation context, but no execution status; execution/activity belongs to investigation action records in later work.
 
 The domain package has no dependency on SQLite or persistence implementation details. Persistence mapping remains an adapter concern.
+
+### Graph relationships
+
+Issue #5 persists generic entities and directed relationships in SQLite without introducing a graph database.
+
+- Entity UUIDs are stored as canonical text.
+- Relationship UUIDs remain independent of source/type/target, so duplicate assertions are allowed.
+- The initial relationship types are documented in the application registry, while custom non-empty types remain supported without a schema change.
+- Relationship metadata uses a separate `relationship_metadata` key/value table with one value per key per relationship.
+- Relationship provenance uses a separate typed association table for observation/evidence identifiers. It is intentionally not encoded as arbitrary metadata; Observation/Evidence referential persistence is completed by #8.
+- Source and target entity foreign keys are enforced by SQLite on every connection.
+- Relationship queries support source, target, and type filters.
+- Traversal is directed by default, supports explicit reverse traversal, and requires a finite depth bounded by the repository API.
+
+The traversal API returns the entity reached, relationship identity/type, and depth so callers can inspect the traversed path rather than receiving only endpoint entities.
