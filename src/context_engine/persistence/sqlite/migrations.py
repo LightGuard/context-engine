@@ -197,6 +197,38 @@ MIGRATIONS = (
             "CREATE INDEX IF NOT EXISTS idx_intent_provenance_source ON intent_provenance(source_type, source_id)",
         ),
     ),
+    Migration(
+        version=5,
+        statements=(
+            """
+            CREATE TABLE IF NOT EXISTS investigation_lifecycle (
+                investigation_id TEXT PRIMARY KEY REFERENCES investigations(id),
+                current_state TEXT NOT NULL CHECK (
+                    current_state IN ('created', 'investigating', 'blocked', 'ready_for_plan', 'complete')
+                ),
+                updated_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS investigation_lifecycle_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                investigation_id TEXT NOT NULL REFERENCES investigations(id),
+                prior_state TEXT,
+                new_state TEXT NOT NULL CHECK (
+                    new_state IN ('created', 'investigating', 'blocked', 'ready_for_plan', 'complete')
+                ),
+                transitioned_at TEXT NOT NULL,
+                reason TEXT,
+                blocker_category TEXT,
+                blocker_reason TEXT,
+                blocker_created_at TEXT,
+                metadata_json TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_lifecycle_history_investigation ON investigation_lifecycle_history(investigation_id, id)",
+        ),
+    )
+
 )
 
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1].version if MIGRATIONS else 0

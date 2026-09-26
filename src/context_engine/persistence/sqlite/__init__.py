@@ -9,12 +9,14 @@ from context_engine.persistence.sqlite.graph import (
 )
 from context_engine.persistence.sqlite.provenance import SQLiteProvenanceRepository
 from context_engine.persistence.sqlite.investigations import SQLiteInvestigationRepository
+from context_engine.persistence.sqlite.lifecycle import SQLiteInvestigationLifecycleRepository
 
 __all__ = [
     "INITIAL_RELATIONSHIP_TYPES",
     "MAX_TRAVERSAL_DEPTH",
     "SQLiteDatabase",
     "SQLiteGraphRepository",
+    "SQLiteInvestigationLifecycleRepository",
     "SQLiteInvestigationRepository",
     "SQLitePersistenceError",
     "SQLiteProvenanceRepository",

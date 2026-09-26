@@ -123,3 +123,22 @@ def test_create_is_atomic_when_a_later_write_fails(tmp_path: Path) -> None:
         repository.create(investigation, _provenance())
 
     assert repository.get(investigation.id) is None
+
+
+def test_investigation_creation_initializes_created_lifecycle(tmp_path: Path) -> None:
+    database, repository = _repository(tmp_path)
+    investigation = Investigation(
+        WorkItemIntent("azure_devops", "12345", "Process an order")
+    )
+
+    repository.create(investigation, _provenance())
+
+    from context_engine.persistence.sqlite import SQLiteInvestigationLifecycleRepository
+    from context_engine.domain import InvestigationState
+
+    lifecycle = SQLiteInvestigationLifecycleRepository(database)
+    assert lifecycle.current_state(investigation.id) is InvestigationState.CREATED
+    history = lifecycle.history(investigation.id)
+    assert len(history) == 1
+    assert history[0].prior_state is None
+    assert history[0].new_state is InvestigationState.CREATED
