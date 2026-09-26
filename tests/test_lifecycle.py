@@ -23,7 +23,11 @@ def test_transition_matrix_is_explicit() -> None:
         InvestigationState.BLOCKED,
         blocker=Blocker(BlockerCategory.EVIDENCE, "Evidence is unavailable.", datetime.now(timezone.utc)),
     )
-    validate_transition(InvestigationState.INVESTIGATING, InvestigationState.READY_FOR_PLAN)
+    validate_transition(
+        InvestigationState.INVESTIGATING,
+        InvestigationState.READY_FOR_PLAN,
+        reason="Evidence is sufficient for planning.",
+    )
     validate_transition(InvestigationState.BLOCKED, InvestigationState.INVESTIGATING)
     validate_transition(InvestigationState.READY_FOR_PLAN, InvestigationState.INVESTIGATING)
     validate_transition(InvestigationState.READY_FOR_PLAN, InvestigationState.COMPLETE)
@@ -71,6 +75,11 @@ def test_persistence_preserves_state_and_history(tmp_path: Path) -> None:
     repository = SQLiteInvestigationLifecycleRepository(database)
     investigation_id = uuid4()
     created = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    with database.transaction() as connection:
+        connection.execute(
+            "INSERT INTO investigations (id, created_at) VALUES (?, ?)",
+            (str(investigation_id), created.isoformat().replace("+00:00", "Z")),
+        )
 
     repository.initialize(investigation_id, created)
     repository.transition(investigation_id, InvestigationState.INVESTIGATING)
@@ -111,7 +120,13 @@ def test_invalid_transition_does_not_change_state_or_history(tmp_path: Path) -> 
     database.initialize()
     repository = SQLiteInvestigationLifecycleRepository(database)
     investigation_id = uuid4()
-    repository.initialize(investigation_id, datetime.now(timezone.utc))
+    created = datetime.now(timezone.utc)
+    with database.transaction() as connection:
+        connection.execute(
+            "INSERT INTO investigations (id, created_at) VALUES (?, ?)",
+            (str(investigation_id), created.isoformat().replace("+00:00", "Z")),
+        )
+    repository.initialize(investigation_id, created)
 
     with pytest.raises(ValueError):
         repository.transition(investigation_id, InvestigationState.COMPLETE)
