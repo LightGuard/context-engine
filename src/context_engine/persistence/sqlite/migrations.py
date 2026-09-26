@@ -87,11 +87,12 @@ MIGRATIONS = (
             CREATE TABLE IF NOT EXISTS observation_provenance (
                 observation_id TEXT NOT NULL REFERENCES observations(id),
                 source_type TEXT NOT NULL,
-                source_id TEXT,
+                source_id TEXT NOT NULL,
+                repository_id TEXT NOT NULL,
+                repository_state TEXT NOT NULL,
                 location TEXT,
                 content_hash TEXT,
-                CHECK (source_id IS NOT NULL OR location IS NOT NULL),
-                PRIMARY KEY (observation_id, source_type, source_id, location)
+                PRIMARY KEY (observation_id, source_type, source_id, repository_id, repository_state, location)
             )
             """,
             """
@@ -112,11 +113,12 @@ MIGRATIONS = (
             CREATE TABLE IF NOT EXISTS evidence_provenance (
                 evidence_id TEXT NOT NULL REFERENCES evidence(id),
                 source_type TEXT NOT NULL,
-                source_id TEXT,
+                source_id TEXT NOT NULL,
+                repository_id TEXT NOT NULL,
+                repository_state TEXT NOT NULL,
                 location TEXT,
                 content_hash TEXT,
-                CHECK (source_id IS NOT NULL OR location IS NOT NULL),
-                PRIMARY KEY (evidence_id, source_type, source_id, location)
+                PRIMARY KEY (evidence_id, source_type, source_id, repository_id, repository_state, location)
             )
             """,
             """
@@ -146,12 +148,10 @@ LATEST_SCHEMA_VERSION = MIGRATIONS[-1].version if MIGRATIONS else 0
 
 
 def utc_timestamp() -> str:
-    """Return a canonical UTC timestamp for persistence."""
     return datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
 def apply_migrations(connection: sqlite3.Connection) -> None:
-    """Apply all pending migrations, one transaction per migration."""
     _validate_migrations()
     current = int(connection.execute("PRAGMA user_version").fetchone()[0])
 
