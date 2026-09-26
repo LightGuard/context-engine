@@ -12,6 +12,8 @@ from types import MappingProxyType
 from typing import Mapping
 from uuid import UUID, uuid4
 
+from context_engine.domain.work_item import WorkItemIntent
+
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
@@ -85,14 +87,12 @@ class Provenance:
 
 @dataclass(frozen=True, slots=True)
 class Investigation:
-    intent: str
+    intent: WorkItemIntent
     id: UUID = field(default_factory=_new_id)
     created_at: datetime = field(default_factory=_utc_now)
     context_id: UUID | None = None
 
     def __post_init__(self) -> None:
-        if not self.intent.strip():
-            raise ValueError("intent must not be empty")
         object.__setattr__(self, "created_at", _require_utc(self.created_at))
 
 
