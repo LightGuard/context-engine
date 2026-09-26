@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime
 from uuid import UUID
 
-from context_engine.domain import Evidence, Finding, Investigation, Observation, Provenance
+from context_engine.domain import Evidence, Finding, Observation, Provenance
 from context_engine.persistence.sqlite.database import SQLiteDatabase
-from context_engine.persistence.sqlite.migrations import utc_timestamp
 
 
 def _uuid(value: UUID) -> str:
@@ -18,9 +18,7 @@ def _parse_uuid(value: str) -> UUID:
     return UUID(value)
 
 
-def _timestamp(value: str):
-    from datetime import datetime
-
+def _timestamp(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
@@ -193,7 +191,7 @@ class SQLiteProvenanceRepository:
             )
 
             for observation_id in finding.observation_ids:
-                self._require_row(connection, "observations", observation_id)
+                self._require_row(connection, "observations", observation_id, "observation")
                 connection.execute(
                     """
                     INSERT INTO finding_support
@@ -204,7 +202,7 @@ class SQLiteProvenanceRepository:
                 )
 
             for evidence_id in finding.evidence_ids:
-                self._require_row(connection, "evidence", evidence_id)
+                self._require_row(connection, "evidence", evidence_id, "evidence")
                 connection.execute(
                     """
                     INSERT INTO finding_support
@@ -279,9 +277,10 @@ class SQLiteProvenanceRepository:
         connection: sqlite3.Connection,
         table: str,
         entity_id: UUID,
+        label: str,
     ) -> None:
         if connection.execute(
             f"SELECT 1 FROM {table} WHERE id = ?",
             (_uuid(entity_id),),
         ).fetchone() is None:
-            raise ValueError(f"unknown {table[:-1]}: {entity_id}")
+            raise ValueError(f"unknown {label}: {entity_id}")
