@@ -18,7 +18,11 @@ from context_engine.persistence.sqlite import SQLiteDatabase, SQLiteInvestigatio
 
 def test_transition_matrix_is_explicit() -> None:
     validate_transition(InvestigationState.CREATED, InvestigationState.INVESTIGATING)
-    validate_transition(InvestigationState.INVESTIGATING, InvestigationState.BLOCKED)
+    validate_transition(
+        InvestigationState.INVESTIGATING,
+        InvestigationState.BLOCKED,
+        blocker=Blocker(BlockerCategory.EVIDENCE, "Evidence is unavailable.", datetime.now(timezone.utc)),
+    )
     validate_transition(InvestigationState.INVESTIGATING, InvestigationState.READY_FOR_PLAN)
     validate_transition(InvestigationState.BLOCKED, InvestigationState.INVESTIGATING)
     validate_transition(InvestigationState.READY_FOR_PLAN, InvestigationState.INVESTIGATING)
