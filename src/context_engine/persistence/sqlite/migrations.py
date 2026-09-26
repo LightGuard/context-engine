@@ -196,7 +196,7 @@ MIGRATIONS = (
             "CREATE INDEX IF NOT EXISTS idx_work_item_intents_external ON work_item_intents(provider, work_item_id)",
             "CREATE INDEX IF NOT EXISTS idx_intent_provenance_source ON intent_provenance(source_type, source_id)",
         ),
-    ),,
+    ),
     Migration(
         version=5,
         statements=(
