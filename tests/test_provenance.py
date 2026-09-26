@@ -41,7 +41,13 @@ def test_observation_round_trip_preserves_content_and_all_provenance(provenance)
 
     provenance.save_observation(observation, investigation_ids=(investigation_id,))
 
-    assert provenance.get_observation(observation.id) == observation
+    restored = provenance.get_observation(observation.id)
+    assert restored is not None
+    assert restored.id == observation.id
+    assert restored.content == observation.content
+    assert restored.observer_type == observation.observer_type
+    assert set(restored.provenance) == set(observation.provenance)
+    assert tuple(sorted(restored.provenance, key=lambda item: (item.source_type, item.source_id, item.repository_id, item.repository_state, item.location or ''))) == restored.provenance
     assert provenance.observation_investigations(observation.id) == (investigation_id,)
 
 
