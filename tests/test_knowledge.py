@@ -212,3 +212,82 @@ def test_domain_knowledge_is_immutable():
     )
     with pytest.raises(AttributeError):
         knowledge.statement = "changed"
+
+
+def test_invalid_question_resolution_reference_is_atomic(store):
+    database, investigation = store
+    repository = SQLiteInvestigationKnowledgeRepository(database)
+    question = InvestigationQuestion(investigation_id=investigation.id, text="Which gateway is used?")
+    repository.save_question(question)
+
+    with pytest.raises(ValueError, match="unknown evidence"):
+        repository.resolve_question(question.id, evidence_ids=(uuid4(),))
+
+    restored = repository.get_question(question.id)
+    assert restored == question
+    assert repository.open_questions(investigation.id) == (question,)
+
+
+def test_action_with_invalid_reference_is_atomic(store):
+    database, investigation = store
+    repository = SQLiteInvestigationKnowledgeRepository(database)
+    started = datetime.now(timezone.utc)
+    action = InvestigationAction(
+        investigation_id=investigation.id,
+        action_type="inspect_repository",
+        started_at=started,
+        completed_at=started + timedelta(seconds=1),
+        status=ActionStatus.COMPLETED,
+        outcome="completed",
+        provenance=provenance(source_type="repository", source_id="repo-1"),
+        evidence_ids=(uuid4(),),
+    )
+
+    with pytest.raises(ValueError, match="unknown evidence"):
+        repository.save_action(action)
+
+    assert repository.actions(investigation.id) == ()
+
+
+def test_fact_state_change_without_evidence_is_rejected_without_history_change(store):
+    _, investigation = store
+    repository = SQLiteInvestigationKnowledgeRepository(store[0])
+    item = KnowledgeItem(
+        investigation_id=investigation.id,
+        category=KnowledgeCategory.UNKNOWN,
+        statement="Gateway ownership is unknown.",
+    )
+    repository.save_knowledge(item)
+
+    with pytest.raises(ValueError, match="facts require"):
+        repository.change_knowledge_state(item.id, KnowledgeCategory.FACT)
+
+    assert repository.get_knowledge(item.id).category is KnowledgeCategory.UNKNOWN
+    assert len(repository.knowledge_history(item.id)) == 1
+
+
+def test_domain_rejects_invalid_question_resolution_state():
+    with pytest.raises(ValueError, match="resolved_at"):
+        InvestigationQuestion(
+            investigation_id=uuid4(),
+            text="Unresolved",
+            status=QuestionStatus.RESOLVED,
+        )
+
+
+def test_snapshot_does_not_return_more_records_than_budget(store):
+    _, investigation = store
+    repository = SQLiteInvestigationKnowledgeRepository(store[0])
+    for index in range(10):
+        repository.save_knowledge(
+            KnowledgeItem(
+                investigation_id=investigation.id,
+                category=KnowledgeCategory.UNKNOWN,
+                statement=f"Unknown {index}",
+            )
+        )
+
+    snapshot = repository.snapshot(investigation.id, budget=SnapshotBudget(max_records=3))
+
+    assert snapshot.record_count == 3
+    assert snapshot.truncated is True
