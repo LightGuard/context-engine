@@ -565,6 +565,17 @@ Examples:
 
 ---
 
+## 13.5 Testing Gate Skill
+
+For implementation, review, and completion work, use the repository skill:
+
+`/.github/skills/testing-gates/SKILL.md`
+
+The skill defines the required test-category review and completion gate. It must be treated as part of the implementation contract, not as optional guidance.
+
+For each issue, explicitly classify applicable testing categories as **Required**, **N/A**, or **Deferred**. Do not expand issue scope merely to satisfy an inapplicable category.
+
+
 # 14. Dependencies
 
 Before adding a dependency, ask:
