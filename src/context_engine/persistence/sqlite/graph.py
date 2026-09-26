@@ -82,6 +82,37 @@ class SQLiteGraphRepository:
             attributes=json.loads(row[3]),
         )
 
+    def find_entities(
+        self,
+        *,
+        entity_type: str | None = None,
+        attribute_key: str | None = None,
+        attribute_value: str | None = None,
+    ) -> list[Entity]:
+        clauses: list[str] = []
+        params: list[str] = []
+        if entity_type is not None:
+            clauses.append("entity_type = ?")
+            params.append(entity_type)
+        if attribute_key is not None:
+            clauses.append("json_extract(attributes_json, ?) = ?")
+            params.extend([f"$.{attribute_key}", attribute_value or ""])
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self.database.read() as connection:
+            rows = connection.execute(
+                f"SELECT id, entity_type, created_at, attributes_json FROM entities{where} ORDER BY id",
+                params,
+            ).fetchall()
+        return [
+            Entity(
+                entity_type=row[1],
+                id=_parse_uuid(row[0]),
+                created_at=_timestamp(row[2]),
+                attributes=json.loads(row[3]),
+            )
+            for row in rows
+        ]
+
     def save_relationship(
         self,
         relationship: Relationship,

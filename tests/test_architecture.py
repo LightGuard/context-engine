@@ -120,6 +120,7 @@ def test_source_has_no_unapproved_external_runtime_dependencies() -> None:
         "os",
         "pathlib",
         "sqlite3",
+        "subprocess",
         "tomllib",
         "types",
         "typing",
