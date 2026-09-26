@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from uuid import uuid4\nfrom concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
