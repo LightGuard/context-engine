@@ -65,6 +65,27 @@ class SQLiteInvestigationRepository:
                 )
             connection.execute(
                 """
+                INSERT INTO investigation_lifecycle (investigation_id, current_state, updated_at)
+                VALUES (?, 'created', ?)
+                """,
+                (
+                    _uuid(investigation.id),
+                    investigation.created_at.isoformat().replace("+00:00", "Z"),
+                ),
+            )
+            connection.execute(
+                """
+                INSERT INTO investigation_lifecycle_history
+                    (investigation_id, prior_state, new_state, transitioned_at, metadata_json)
+                VALUES (?, NULL, 'created', ?, '{}')
+                """,
+                (
+                    _uuid(investigation.id),
+                    investigation.created_at.isoformat().replace("+00:00", "Z"),
+                ),
+            )
+            connection.execute(
+                """
                 INSERT INTO intent_provenance
                     (investigation_id, source_type, source_id, repository_id, repository_state, location, content_hash)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
