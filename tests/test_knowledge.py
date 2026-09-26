@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from uuid import uuid4
+from uuid import uuid4\nfrom concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -291,3 +291,37 @@ def test_snapshot_does_not_return_more_records_than_budget(store):
 
     assert snapshot.record_count == 3
     assert snapshot.truncated is True
+
+
+def test_concurrent_knowledge_changes_are_serialized(store):
+    database, investigation = store
+    evidence = save_evidence(store, investigation)
+    repository = SQLiteInvestigationKnowledgeRepository(database)
+    item = KnowledgeItem(
+        investigation_id=investigation.id,
+        category=KnowledgeCategory.UNKNOWN,
+        statement="Retry policy is being investigated.",
+    )
+    repository.save_knowledge(item)
+
+    def change(category):
+        return SQLiteInvestigationKnowledgeRepository(database).change_knowledge_state(
+            item.id,
+            category,
+            evidence_ids=(evidence.id,),
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(
+            executor.map(
+                change,
+                (KnowledgeCategory.HYPOTHESIS, KnowledgeCategory.FACT),
+            )
+        )
+
+    assert len(results) == 2
+    history = repository.knowledge_history(item.id)
+    assert len(history) == 3
+    assert history[0].new_category is KnowledgeCategory.UNKNOWN
+    assert history[1].prior_category is history[0].new_category
+    assert history[2].prior_category is history[1].new_category
