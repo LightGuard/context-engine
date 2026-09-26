@@ -7,6 +7,7 @@ from context_engine.persistence.sqlite.graph import (
     SQLiteGraphRepository,
     TraversalStep,
 )
+from context_engine.persistence.sqlite.provenance import SQLiteProvenanceRepository
 
 __all__ = [
     "INITIAL_RELATIONSHIP_TYPES",
@@ -14,5 +15,6 @@ __all__ = [
     "SQLiteDatabase",
     "SQLiteGraphRepository",
     "SQLitePersistenceError",
+    "SQLiteProvenanceRepository",
     "TraversalStep",
 ]
