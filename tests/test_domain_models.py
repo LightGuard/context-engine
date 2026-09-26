@@ -14,6 +14,7 @@ from context_engine.domain import (
     Observation,
     Provenance,
     Relationship,
+    WorkItemIntent,
 )
 
 
