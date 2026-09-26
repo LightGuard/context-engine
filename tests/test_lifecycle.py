@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import sqlite3
 from pathlib import Path
 from uuid import uuid4
 
@@ -140,7 +141,13 @@ def test_transition_is_atomic_when_history_insert_fails(tmp_path: Path) -> None:
     database.initialize()
     repository = SQLiteInvestigationLifecycleRepository(database)
     investigation_id = uuid4()
-    repository.initialize(investigation_id, datetime.now(timezone.utc))
+    created = datetime.now(timezone.utc)
+    with database.transaction() as connection:
+        connection.execute(
+            "INSERT INTO investigations (id, created_at) VALUES (?, ?)",
+            (str(investigation_id), created.isoformat().replace("+00:00", "Z")),
+        )
+    repository.initialize(investigation_id, created)
 
     with database.transaction() as connection:
         connection.execute(
@@ -153,7 +160,7 @@ def test_transition_is_atomic_when_history_insert_fails(tmp_path: Path) -> None:
             """
         )
 
-    with pytest.raises(Exception, match="forced lifecycle failure"):
+    with pytest.raises(sqlite3.IntegrityError, match="forced lifecycle failure"):
         repository.transition(investigation_id, InvestigationState.INVESTIGATING)
 
     assert repository.current_state(investigation_id) is InvestigationState.CREATED
