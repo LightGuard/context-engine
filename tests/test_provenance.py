@@ -10,6 +10,17 @@ from context_engine.persistence.sqlite.database import SQLiteDatabase
 from context_engine.persistence.sqlite.provenance import SQLiteProvenanceRepository
 
 
+def source(**overrides):
+    values = {
+        "source_type": "file",
+        "source_id": "src-1",
+        "repository_id": "repo-1",
+        "repository_state": "commit-1",
+    }
+    values.update(overrides)
+    return Provenance(**values)
+
+
 @pytest.fixture
 def provenance(tmp_path) -> SQLiteProvenanceRepository:
     database = SQLiteDatabase(tmp_path / "context.db")
@@ -22,16 +33,13 @@ def test_observation_round_trip_preserves_content_and_all_provenance(provenance)
         content="repository contains an application entry point",
         observer_type="repository",
         provenance=(
-            Provenance(source_type="repository", source_id="repo-1"),
-            Provenance(source_type="file", location="src/main.py", content_hash="abc123"),
+            source(source_type="repository", source_id="repo-source"),
+            source(location="src/main.py", content_hash="abc123"),
         ),
     )
     investigation_id = uuid4()
 
-    provenance.save_observation(
-        observation,
-        investigation_ids=(investigation_id,),
-    )
+    provenance.save_observation(observation, investigation_ids=(investigation_id,))
 
     assert provenance.get_observation(observation.id) == observation
     assert provenance.observation_investigations(observation.id) == (investigation_id,)
@@ -45,7 +53,7 @@ def test_observation_write_is_atomic(provenance):
     observation = Observation(
         content="partial writes must not survive",
         observer_type="repository",
-        provenance=(Provenance(source_type="file", location="src/main.py"),),
+        provenance=(source(location="src/main.py"),),
     )
     investigation_id = uuid4()
 
@@ -62,7 +70,7 @@ def test_observation_history_is_not_silently_overwritten(provenance):
     observation = Observation(
         content="original",
         observer_type="repository",
-        provenance=(Provenance(source_type="file", location="src/main.py"),),
+        provenance=(source(location="src/main.py"),),
     )
     provenance.save_observation(observation)
 
@@ -83,11 +91,7 @@ def test_observation_history_is_not_silently_overwritten(provenance):
 def test_evidence_round_trip_preserves_provenance(provenance):
     evidence = Evidence(
         content="file metadata captured during repository observation",
-        provenance=Provenance(
-            source_type="file",
-            location="src/example.py",
-            content_hash="deadbeef",
-        ),
+        provenance=source(location="src/example.py", content_hash="deadbeef"),
     )
 
     provenance.save_evidence(evidence)
@@ -99,11 +103,11 @@ def test_finding_round_trip_preserves_supporting_observations_and_evidence(prove
     observation = Observation(
         content="payment handler calls gateway",
         observer_type="repository",
-        provenance=(Provenance(source_type="file", location="src/payment.py"),),
+        provenance=(source(location="src/payment.py"),),
     )
     evidence = Evidence(
         content="matching source fragment",
-        provenance=Provenance(source_type="file", location="src/payment.py"),
+        provenance=source(location="src/payment.py"),
     )
     provenance.save_observation(observation)
     provenance.save_evidence(evidence)
@@ -119,10 +123,7 @@ def test_finding_round_trip_preserves_supporting_observations_and_evidence(prove
 
 
 def test_finding_requires_persisted_support(provenance):
-    finding = Finding(
-        statement="unsupported finding",
-        observation_ids=(uuid4(),),
-    )
+    finding = Finding(statement="unsupported finding", observation_ids=(uuid4(),))
 
     with pytest.raises(ValueError, match="unknown observation"):
         provenance.save_finding(finding)
@@ -134,7 +135,7 @@ def test_finding_write_is_atomic_when_one_support_reference_is_invalid(provenanc
     observation = Observation(
         content="known observation",
         observer_type="repository",
-        provenance=(Provenance(source_type="file", location="src/main.py"),),
+        provenance=(source(location="src/main.py"),),
     )
     provenance.save_observation(observation)
 
