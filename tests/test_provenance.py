@@ -47,12 +47,15 @@ def test_observation_write_is_atomic(provenance):
         observer_type="repository",
         provenance=(Provenance(source_type="file", location="src/main.py"),),
     )
+    investigation_id = uuid4()
 
     with pytest.raises(sqlite3.IntegrityError):
         provenance.save_observation(
             observation,
-            investigation_ids=(uuid4(), uuid4()),
+            investigation_ids=(investigation_id, investigation_id),
         )
+
+    assert provenance.get_observation(observation.id) is None
 
 
 def test_observation_history_is_not_silently_overwritten(provenance):
