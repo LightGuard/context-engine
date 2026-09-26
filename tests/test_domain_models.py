@@ -17,6 +17,17 @@ from context_engine.domain import (
 )
 
 
+def provenance(**overrides):
+    values = {
+        "source_type": "git",
+        "source_id": "abc123",
+        "repository_id": "repo-1",
+        "repository_state": "commit-1",
+    }
+    values.update(overrides)
+    return Provenance(**values)
+
+
 def test_entity_is_generic_and_has_stable_identity_and_utc_timestamp() -> None:
     entity = Entity("repository", attributes={"name": "context-engine"})
 
@@ -52,18 +63,27 @@ def test_investigation_records_intent_without_sqlite_dependency() -> None:
     assert investigation.context_id is None
 
 
-def test_observation_and_evidence_require_traceable_provenance() -> None:
-    provenance = Provenance(source_type="git", source_id="abc123", location="src/app.py")
-    observation = Observation("Function calls payment service", (provenance,), observer_type="repository")
-    evidence = Evidence(provenance=provenance, content="source excerpt")
+def test_provenance_requires_source_and_repository_identity_and_state() -> None:
+    with pytest.raises(ValueError, match="source_id"):
+        Provenance("git", repository_id="repo-1", repository_state="commit-1")
+    with pytest.raises(ValueError, match="repository_id"):
+        Provenance("git", source_id="abc", repository_state="commit-1")
+    with pytest.raises(ValueError, match="repository_state"):
+        Provenance("git", source_id="abc", repository_id="repo-1")
 
-    assert observation.provenance == (provenance,)
-    assert evidence.provenance == provenance
+
+def test_observation_and_evidence_require_traceable_provenance() -> None:
+    source = provenance(location="src/app.py")
+    observation = Observation("Function calls payment service", (source,), observer_type="repository")
+    evidence = Evidence(provenance=source, content="source excerpt")
+
+    assert observation.provenance == (source,)
+    assert evidence.provenance == source
 
 
 def test_observation_is_not_a_finding() -> None:
-    provenance = Provenance(source_type="git", source_id="abc123")
-    observation = Observation("Method calls payment service", (provenance,))
+    source = provenance()
+    observation = Observation("Method calls payment service", (source,))
     finding = Finding("Payment processing is part of this workflow", observation_ids=(observation.id,))
 
     assert observation.content != finding.statement
@@ -93,7 +113,7 @@ def test_affordance_contains_generation_context_but_no_execution_state() -> None
 
 def test_domain_models_use_utc_normalization() -> None:
     local = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
-    evidence = Evidence(Provenance("git", source_id="abc"))
+    evidence = Evidence(provenance(), captured_at=local)
     finding = Finding(
         "Observed behavior is consistent with payment processing",
         evidence_ids=(evidence.id,),
