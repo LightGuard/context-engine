@@ -6,8 +6,6 @@ from pathlib import Path
 
 SOURCE_ROOT = Path(__file__).parents[1] / "src" / "context_engine"
 
-# Current architectural dependency policy. Dependencies may point toward the
-# domain/core, but inner code must not depend on outer adapters.
 ALLOWED_CONTEXT_DEPENDENCIES = {
     "domain": {"domain"},
     "persistence": {"domain", "persistence"},
@@ -109,9 +107,6 @@ def test_domain_has_no_infrastructure_or_adapter_dependencies() -> None:
 
 
 def test_source_has_no_unapproved_external_runtime_dependencies() -> None:
-    # The MVP has no runtime dependencies beyond the Python standard library.
-    # This catches accidental additions before they become architectural
-    # coupling rather than waiting for packaging/lockfile review.
     approved_top_level = {
         "__future__",
         "argparse",
@@ -119,6 +114,8 @@ def test_source_has_no_unapproved_external_runtime_dependencies() -> None:
         "contextlib",
         "dataclasses",
         "datetime",
+        "fnmatch",
+        "hashlib",
         "json",
         "os",
         "pathlib",
