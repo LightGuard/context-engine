@@ -30,6 +30,48 @@ MIGRATIONS = (
             """,
         ),
     ),
+    Migration(
+        version=2,
+        statements=(
+            """
+            CREATE TABLE IF NOT EXISTS entities (
+                id TEXT PRIMARY KEY,
+                entity_type TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                attributes_json TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS relationships (
+                id TEXT PRIMARY KEY,
+                source_id TEXT NOT NULL REFERENCES entities(id),
+                target_id TEXT NOT NULL REFERENCES entities(id),
+                relationship_type TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS relationship_metadata (
+                relationship_id TEXT NOT NULL REFERENCES relationships(id),
+                key TEXT NOT NULL,
+                value TEXT NOT NULL,
+                PRIMARY KEY (relationship_id, key)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS relationship_provenance (
+                relationship_id TEXT NOT NULL REFERENCES relationships(id),
+                provenance_type TEXT NOT NULL CHECK (provenance_type IN ('observation', 'evidence')),
+                provenance_id TEXT NOT NULL,
+                PRIMARY KEY (relationship_id, provenance_type, provenance_id)
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_relationships_source ON relationships(source_id)",
+            "CREATE INDEX IF NOT EXISTS idx_relationships_target ON relationships(target_id)",
+            "CREATE INDEX IF NOT EXISTS idx_relationships_type ON relationships(relationship_type)",
+            "CREATE INDEX IF NOT EXISTS idx_relationship_provenance_source ON relationship_provenance(provenance_type, provenance_id)",
+        ),
+    ),
 )
 
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1].version if MIGRATIONS else 0
