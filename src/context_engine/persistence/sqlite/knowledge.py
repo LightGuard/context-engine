@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import UUID
 
 from context_engine.domain import Evidence, Finding, Provenance
@@ -96,7 +96,7 @@ class SQLiteInvestigationKnowledgeRepository:
                 raise ValueError("facts require at least one supporting evidence reference")
             self._require_refs(connection, evidence_ids, "evidence", "evidence")
             self._require_refs(connection, finding_ids, "finding", "finding")
-            changed_at = datetime.now().astimezone()
+            changed_at = datetime.now(timezone.utc)
             current = KnowledgeItem(
                 id=knowledge_id,
                 investigation_id=investigation_id,
