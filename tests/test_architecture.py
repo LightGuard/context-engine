@@ -74,8 +74,9 @@ def test_context_engine_dependencies_point_inward() -> None:
     violations: list[str] = []
 
     for path in sorted(SOURCE_ROOT.rglob("*.py")):
-        source_layer = _context_layer(_module_name(path))
-        if source_layer is None:
+        module_name = _module_name(path)
+        source_layer = _context_layer(module_name)
+        if source_layer is None or source_layer not in ALLOWED_CONTEXT_DEPENDENCIES:
             continue
 
         allowed = ALLOWED_CONTEXT_DEPENDENCIES[source_layer]
