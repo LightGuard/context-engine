@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from uuid import UUID
 
 import pytest
 
@@ -29,14 +28,7 @@ def stores(tmp_path):
 
 def build_observer(root: Path, stores, *, config=None):
     graph, provenance, _ = stores
-    return RepositoryObserver(
-        root,
-        graph,
-        graph,
-        provenance,
-        provenance,
-        config=config,
-    )
+    return RepositoryObserver(root, graph, graph, provenance, provenance, config=config)
 
 
 def test_discovers_repository_files_directories_metadata_and_contains_relationships(tmp_path, stores):
@@ -47,7 +39,6 @@ def test_discovers_repository_files_directories_metadata_and_contains_relationsh
 
     result = build_observer(root, stores).observe()
     graph, provenance, _ = stores
-
     entities = [graph.get_entity(entity_id) for entity_id in result.entity_ids]
     by_path = {entity.attributes["path"]: entity for entity in entities if entity is not None}
 
@@ -77,6 +68,7 @@ def test_entity_identity_and_relationships_are_stable_across_repeated_observatio
 
 def test_default_and_configured_exclusions(tmp_path, stores):
     root = tmp_path / "repo"
+    root.mkdir()
     (root / ".git").mkdir()
     (root / ".git" / "ignored").write_text("ignored", encoding="utf-8")
     (root / "generated").mkdir()
@@ -87,10 +79,7 @@ def test_default_and_configured_exclusions(tmp_path, stores):
     config = RepositoryObserverConfig(exclusions=frozenset({"generated"}))
     result = build_observer(root, stores, config=config).observe()
     graph, _, _ = stores
-    paths = {
-        graph.get_entity(entity_id).attributes["path"]
-        for entity_id in result.entity_ids
-    }
+    paths = {graph.get_entity(entity_id).attributes["path"] for entity_id in result.entity_ids}
 
     assert ".git" not in paths
     assert "generated" not in paths
@@ -100,6 +89,7 @@ def test_default_and_configured_exclusions(tmp_path, stores):
 
 def test_exclusions_can_replace_defaults(tmp_path, stores):
     root = tmp_path / "repo"
+    root.mkdir()
     (root / ".agent").mkdir()
     (root / ".agent" / "state").write_text("state", encoding="utf-8")
     (root / "src").mkdir()
@@ -130,7 +120,8 @@ def test_directory_symlink_is_recorded_but_not_followed(tmp_path, stores):
     graph, _, _ = stores
     paths = {graph.get_entity(entity_id).attributes["path"] for entity_id in result.entity_ids}
     link = graph.get_entity(
-        next(entity_id for entity_id in result.entity_ids if graph.get_entity(entity_id).attributes["path"] == "link")
+        next(entity_id for entity_id in result.entity_ids
+             if graph.get_entity(entity_id).attributes["path"] == "link")
     )
 
     assert "link" in paths
@@ -146,13 +137,12 @@ def test_large_files_have_bounded_hashing(tmp_path, stores):
     source.write_bytes(b"x" * 32)
 
     result = build_observer(
-        root,
-        stores,
-        config=RepositoryObserverConfig(max_hash_bytes=16),
+        root, stores, config=RepositoryObserverConfig(max_hash_bytes=16)
     ).observe()
     graph, _, _ = stores
     entity = graph.get_entity(
-        next(entity_id for entity_id in result.entity_ids if graph.get_entity(entity_id).attributes["path"] == "large.bin")
+        next(entity_id for entity_id in result.entity_ids
+             if graph.get_entity(entity_id).attributes["path"] == "large.bin")
     )
 
     assert "content_hash" not in entity.attributes
@@ -196,7 +186,8 @@ def test_observer_does_not_parse_source_code(tmp_path, stores):
     result = build_observer(root, stores).observe()
     graph, _, _ = stores
     entity = graph.get_entity(
-        next(entity_id for entity_id in result.entity_ids if graph.get_entity(entity_id).attributes["path"] == "source.cs")
+        next(entity_id for entity_id in result.entity_ids
+             if graph.get_entity(entity_id).attributes["path"] == "source.cs")
     )
 
     assert entity.entity_type == "file"
