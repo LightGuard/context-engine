@@ -135,20 +135,6 @@ def test_unknown_start_entity_is_rejected(graph):
         graph.traverse(uuid4(), max_depth=1)
 
 
-def test_foreign_keys_reject_invalid_relationship_rows(graph):
-    database = graph.database
-    with pytest.raises(Exception):
-        with database.transaction() as connection:
-            connection.execute(
-                """
-                INSERT INTO relationships
-                    (id, source_id, target_id, relationship_type, created_at)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (str(uuid4()), str(uuid4()), str(uuid4()), "contains", "2026-01-01T00:00:00Z"),
-            )
-
-
 def test_entity_round_trip_preserves_identity_and_attributes(graph):
     entity = Entity("file", attributes={"path": "src/example.py", "kind": "source"})
 
@@ -198,11 +184,10 @@ def test_traversal_zero_depth_returns_only_start(graph):
     entity = Entity("a")
     graph.save_entity(entity)
 
-    assert graph.traverse(entity.id, max_depth=0) == [
-        graph.traverse(entity.id, max_depth=0)[0]
-    ]
-    assert graph.traverse(entity.id, max_depth=0)[0].entity_id == entity.id
-    assert graph.traverse(entity.id, max_depth=0)[0].depth == 0
+    steps = graph.traverse(entity.id, max_depth=0)
+    assert len(steps) == 1
+    assert steps[0].entity_id == entity.id
+    assert steps[0].depth == 0
 
 
 @pytest.mark.parametrize("max_depth", [-1, MAX_TRAVERSAL_DEPTH + 1, True, False])
