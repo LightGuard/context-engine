@@ -8,7 +8,7 @@ from context_engine.domain.lifecycle import (
     VALID_TRANSITIONS,
     validate_transition,
 )
-from context_engine.domain.models import (
+from context_engine.domain.knowledge import (\n    ActionStatus,\n    InvestigationAction,\n    InvestigationContextSnapshot,\n    InvestigationQuestion,\n    KnowledgeCategory,\n    KnowledgeItem,\n    KnowledgeStateChange,\n    QuestionStatus,\n    SnapshotBudget,\n)\nfrom context_engine.domain.models import (
     Affordance,
     Entity,
     Evidence,
@@ -25,7 +25,7 @@ from context_engine.domain.work_item import (
 )
 
 __all__ = [
-    "AcceptanceCriterion",
+    "AcceptanceCriterion",\n    "ActionStatus",\n    "InvestigationAction",\n    "InvestigationContextSnapshot",\n    "InvestigationQuestion",\n    "KnowledgeCategory",\n    "KnowledgeItem",\n    "KnowledgeStateChange",
     "Affordance",
     "Blocker",
     "BlockerCategory",
@@ -38,7 +38,7 @@ __all__ = [
     "LifecycleTransition",
     "Observation",
     "Provenance",
-    "Relationship",
+    "Relationship",\n    "QuestionStatus",\n    "SnapshotBudget",
     "VALID_TRANSITIONS",
     "WorkItemIntent",
     "validate_transition",
