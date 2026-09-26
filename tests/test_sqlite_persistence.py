@@ -14,7 +14,7 @@ def test_initialize_creates_database_and_applies_schema(tmp_path) -> None:
     database.initialize()
 
     assert database.path.exists()
-    assert database.schema_version() == database.latest_schema_version == 3
+    assert database.schema_version() == database.latest_schema_version == 4
     with database.read() as connection:
         for table in (
             "engine_metadata",

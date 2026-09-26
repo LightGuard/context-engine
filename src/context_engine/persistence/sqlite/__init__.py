@@ -8,12 +8,14 @@ from context_engine.persistence.sqlite.graph import (
     TraversalStep,
 )
 from context_engine.persistence.sqlite.provenance import SQLiteProvenanceRepository
+from context_engine.persistence.sqlite.investigations import SQLiteInvestigationRepository
 
 __all__ = [
     "INITIAL_RELATIONSHIP_TYPES",
     "MAX_TRAVERSAL_DEPTH",
     "SQLiteDatabase",
     "SQLiteGraphRepository",
+    "SQLiteInvestigationRepository",
     "SQLitePersistenceError",
     "SQLiteProvenanceRepository",
     "TraversalStep",

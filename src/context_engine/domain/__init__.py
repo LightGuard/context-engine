@@ -10,9 +10,16 @@ from context_engine.domain.models import (
     Provenance,
     Relationship,
 )
+from context_engine.domain.work_item import (
+    CURRENT_INTENT_SCHEMA_VERSION,
+    AcceptanceCriterion,
+    WorkItemIntent,
+)
 
 __all__ = [
+    "AcceptanceCriterion",
     "Affordance",
+    "CURRENT_INTENT_SCHEMA_VERSION",
     "Entity",
     "Evidence",
     "Finding",
@@ -20,4 +27,5 @@ __all__ = [
     "Observation",
     "Provenance",
     "Relationship",
+    "WorkItemIntent",
 ]
