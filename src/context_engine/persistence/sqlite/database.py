@@ -31,12 +31,12 @@ class SQLiteDatabase:
                 ) from exc
 
     @contextmanager
-    def transaction(self) -> Iterator[sqlite3.Connection]:
+    def transaction(self, *, immediate: bool = False) -> Iterator[sqlite3.Connection]:
         """Run one persistence transaction and commit or roll it back atomically."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         connection = self._open_connection()
         try:
-            connection.execute("BEGIN")
+            connection.execute("BEGIN IMMEDIATE" if immediate else "BEGIN")
             yield connection
             connection.commit()
         except Exception:
