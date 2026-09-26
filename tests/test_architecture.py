@@ -113,6 +113,7 @@ def test_source_has_no_unapproved_external_runtime_dependencies() -> None:
         "collections",
         "contextlib",
         "dataclasses",
+        "enum",
         "datetime",
         "fnmatch",
         "hashlib",
