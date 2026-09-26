@@ -14,11 +14,17 @@ def test_initialize_creates_database_and_applies_schema(tmp_path) -> None:
     database.initialize()
 
     assert database.path.exists()
-    assert database.schema_version() == database.latest_schema_version == 1
+    assert database.schema_version() == database.latest_schema_version == 2
     with database.read() as connection:
         assert connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'engine_metadata'"
         ).fetchone() == ("engine_metadata",)
+        assert connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'entities'"
+        ).fetchone() == ("entities",)
+        assert connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'relationships'"
+        ).fetchone() == ("relationships",)
 
 
 def test_initialize_is_idempotent(tmp_path) -> None:
