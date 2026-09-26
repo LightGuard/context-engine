@@ -227,6 +227,139 @@ MIGRATIONS = (
             """,
             "CREATE INDEX IF NOT EXISTS idx_lifecycle_history_investigation ON investigation_lifecycle_history(investigation_id, id)",
         ),
+    ),
+    Migration(
+        version=6,
+        statements=(
+            """
+            CREATE TABLE IF NOT EXISTS investigation_knowledge (
+                id TEXT PRIMARY KEY,
+                investigation_id TEXT NOT NULL REFERENCES investigations(id),
+                category TEXT NOT NULL CHECK (category IN ('fact', 'hypothesis', 'unknown')),
+                statement TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS investigation_knowledge_history (
+                id TEXT PRIMARY KEY,
+                knowledge_id TEXT NOT NULL REFERENCES investigation_knowledge(id),
+                investigation_id TEXT NOT NULL REFERENCES investigations(id),
+                prior_category TEXT CHECK (
+                    prior_category IS NULL OR prior_category IN ('fact', 'hypothesis', 'unknown')
+                ),
+                new_category TEXT NOT NULL CHECK (new_category IN ('fact', 'hypothesis', 'unknown')),
+                changed_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS knowledge_evidence (
+                knowledge_id TEXT NOT NULL REFERENCES investigation_knowledge(id),
+                evidence_id TEXT NOT NULL REFERENCES evidence(id),
+                PRIMARY KEY (knowledge_id, evidence_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS knowledge_findings (
+                knowledge_id TEXT NOT NULL REFERENCES investigation_knowledge(id),
+                finding_id TEXT NOT NULL REFERENCES findings(id),
+                PRIMARY KEY (knowledge_id, finding_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS knowledge_history_evidence (
+                history_id TEXT NOT NULL REFERENCES investigation_knowledge_history(id),
+                evidence_id TEXT NOT NULL REFERENCES evidence(id),
+                PRIMARY KEY (history_id, evidence_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS knowledge_history_findings (
+                history_id TEXT NOT NULL REFERENCES investigation_knowledge_history(id),
+                finding_id TEXT NOT NULL REFERENCES findings(id),
+                PRIMARY KEY (history_id, finding_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS investigation_questions (
+                id TEXT PRIMARY KEY,
+                investigation_id TEXT NOT NULL REFERENCES investigations(id),
+                text TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('open', 'resolved')),
+                created_at TEXT NOT NULL,
+                resolved_at TEXT
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS question_evidence (
+                question_id TEXT NOT NULL REFERENCES investigation_questions(id),
+                evidence_id TEXT NOT NULL REFERENCES evidence(id),
+                PRIMARY KEY (question_id, evidence_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS question_findings (
+                question_id TEXT NOT NULL REFERENCES investigation_questions(id),
+                finding_id TEXT NOT NULL REFERENCES findings(id),
+                PRIMARY KEY (question_id, finding_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS question_knowledge (
+                question_id TEXT NOT NULL REFERENCES investigation_questions(id),
+                knowledge_id TEXT NOT NULL REFERENCES investigation_knowledge(id),
+                PRIMARY KEY (question_id, knowledge_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS investigation_findings (
+                investigation_id TEXT NOT NULL REFERENCES investigations(id),
+                finding_id TEXT NOT NULL REFERENCES findings(id),
+                PRIMARY KEY (investigation_id, finding_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS investigation_actions (
+                id TEXT PRIMARY KEY,
+                investigation_id TEXT NOT NULL REFERENCES investigations(id),
+                action_type TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                completed_at TEXT,
+                status TEXT NOT NULL CHECK (status IN ('started', 'completed', 'failed')),
+                outcome TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS investigation_action_provenance (
+                action_id TEXT PRIMARY KEY REFERENCES investigation_actions(id),
+                source_type TEXT NOT NULL,
+                source_id TEXT NOT NULL,
+                repository_id TEXT NOT NULL,
+                repository_state TEXT NOT NULL,
+                location TEXT,
+                content_hash TEXT
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS action_evidence (
+                action_id TEXT NOT NULL REFERENCES investigation_actions(id),
+                evidence_id TEXT NOT NULL REFERENCES evidence(id),
+                PRIMARY KEY (action_id, evidence_id)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS action_findings (
+                action_id TEXT NOT NULL REFERENCES investigation_actions(id),
+                finding_id TEXT NOT NULL REFERENCES findings(id),
+                PRIMARY KEY (action_id, finding_id)
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_investigation_knowledge_investigation_category ON investigation_knowledge(investigation_id, category, created_at, id)",
+            "CREATE INDEX IF NOT EXISTS idx_knowledge_history_knowledge ON investigation_knowledge_history(knowledge_id, changed_at, id)",
+            "CREATE INDEX IF NOT EXISTS idx_questions_investigation_status ON investigation_questions(investigation_id, status, created_at, id)",
+            "CREATE INDEX IF NOT EXISTS idx_investigation_findings_investigation ON investigation_findings(investigation_id, finding_id)",
+            "CREATE INDEX IF NOT EXISTS idx_actions_investigation_completion ON investigation_actions(investigation_id, completed_at, started_at, id)",
+        ),
     )
 
 )
