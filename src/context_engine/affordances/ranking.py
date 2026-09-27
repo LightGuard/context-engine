@@ -6,8 +6,13 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
-from context_engine.domain import Affordance, Finding, InvestigationQuestion, KnowledgeItem, WorkItemIntent
-from context_engine.domain.knowledge import KnowledgeCategory, QuestionStatus
+from context_engine.domain import (
+    Affordance,
+    Finding,
+    InvestigationQuestion,
+    KnowledgeItem,
+    WorkItemIntent,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +53,7 @@ class AffordanceRankingPolicy:
 class AffordanceRankingContext:
     """Persisted investigation state exposed to the ranker."""
 
+    investigation_id: UUID
     intent: WorkItemIntent
     unknowns: tuple[KnowledgeItem, ...] = ()
     open_questions: tuple[InvestigationQuestion, ...] = ()
@@ -116,15 +122,16 @@ class DeterministicAffordanceRanker:
             raise ValueError("limit exceeds ranking safety maximum")
 
         context = self.context.context(investigation_id)
+        if context.investigation_id != investigation_id:
+            raise ValueError("ranking context investigation does not match request")
+
         ranked = [
             self._score(candidate, context)
             for candidate in candidates
             if candidate.investigation_id == investigation_id
             and self._prerequisites_satisfied(candidate)
         ]
-        ranked.sort(
-            key=lambda item: (-item.score.total, str(item.affordance.id))
-        )
+        ranked.sort(key=lambda item: (-item.score.total, str(item.affordance.id)))
         return tuple(ranked[:selected_limit])
 
     def _score(
@@ -137,13 +144,13 @@ class DeterministicAffordanceRanker:
         cost = self._inverse_level(affordance.cost.value)
         risk = self._inverse_level(affordance.risk.value)
         weights = self.policy.weights
-        total = (
+        total = round(
             relevance * weights.relevance
             + information_gain * weights.information_gain
             + cost * weights.cost
-            + risk * weights.risk
+            + risk * weights.risk,
+            12,
         )
-        total = round(total, 12)
         rationale = (
             f"relevance={relevance:.3f}, information_gain={information_gain:.3f}, "
             f"cost={cost:.3f}, risk={risk:.3f}; total={total:.3f}"
@@ -172,7 +179,7 @@ class DeterministicAffordanceRanker:
         affordance: Affordance,
         context: AffordanceRankingContext,
     ) -> float:
-        """Measure explicit overlap between the candidate and persisted context."""
+        """Measure explicit term overlap with persisted investigation context."""
 
         text = " ".join(
             (
@@ -184,26 +191,18 @@ class DeterministicAffordanceRanker:
                 *(finding.statement for finding in context.findings),
             )
         ).lower()
-        if not text:
-            return 0.0
-
         candidate_terms = {
             token
-            for token in (
-                affordance.kind.value.replace("-", " "),
-                *affordance.action.replace("-", " ").split(),
-                *(
-                    str(value).replace("-", " ")
-                    for value in affordance.parameters.values()
-                    if isinstance(value, str)
-                ),
+            for value in (
+                affordance.kind.value,
+                affordance.action,
+                *(str(value) for value in affordance.parameters.values()),
             )
-            for token in token.split()
+            for token in value.replace("-", " ").lower().split()
             if len(token) >= 4
         }
-        if not candidate_terms:
+        if not text or not candidate_terms:
             return 0.0
-
         matches = sum(1 for term in candidate_terms if term in text)
         return min(1.0, matches / max(1, min(3, len(candidate_terms))))
 
@@ -216,17 +215,9 @@ class DeterministicAffordanceRanker:
 
         if not context.unknowns and not context.open_questions:
             return 0.25
-
-        expected_types = {
-            item.information_type
-            for item in affordance.expected_information
-        }
+        expected_types = {item.information_type for item in affordance.expected_information}
         if "repository-observation" in expected_types:
-            # Repository observation provides direct evidence for every current
-            # repository-state investigation, and therefore has useful gain when
-            # explicit unresolved knowledge exists.
             return 1.0
-
         return 0.5
 
     @staticmethod
