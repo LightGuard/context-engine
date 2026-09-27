@@ -359,7 +359,7 @@ MIGRATIONS = (
             "CREATE INDEX IF NOT EXISTS idx_questions_investigation_status ON investigation_questions(investigation_id, status, created_at, id)",
             "CREATE INDEX IF NOT EXISTS idx_investigation_findings_investigation ON investigation_findings(investigation_id, finding_id)",
             "CREATE INDEX IF NOT EXISTS idx_actions_investigation_completion ON investigation_actions(investigation_id, completed_at, started_at, id)",
-        ),,
+        ),
     Migration(
         version=7,
         statements=(
@@ -386,8 +386,6 @@ MIGRATIONS = (
             "CREATE INDEX IF NOT EXISTS idx_finding_status_history_finding ON finding_status_history(finding_id, changed_at, id)",
             "CREATE INDEX IF NOT EXISTS idx_finding_status_history_status ON finding_status_history(new_status, changed_at, id)",
         ),
-    )
-
     )
 
 )
