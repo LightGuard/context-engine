@@ -253,27 +253,22 @@ def test_walking_skeleton_measurement_shows_bounded_projection(tmp_path: Path) -
         budget=ContextBudget(),
     )
 
-    raw_files = {
-        str(path.relative_to(repository)): path.read_text(encoding="utf-8")
-        for path in repository.rglob("*")
-        if path.is_file() and ".git" not in path.parts
-    }
-    raw_state = {
-        "repository_observation": {
-            "id": str(repository_observation.observation_id),
-            "repository_state": repository_observation.repository_state,
-            "entity_count": len(repository_observation.entity_ids),
-        },
-        "git_observation": {
-            "id": str(git_observation.observation_id),
-            "repository_state": git_observation.repository_state,
-            "commit_sha": git_observation.commit_sha,
-        },
-        "files": raw_files,
-        "finding": str(finding.id),
-        "evidence": str(evidence.id),
-    }
-    raw_size = len(json.dumps(raw_state, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    with runtime.database.read() as connection:
+        tables = connection.execute(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        ).fetchall()
+        durable_state = {}
+        for (table_row,) in tables:
+            columns = connection.execute(f"PRAGMA table_info({table_row})").fetchall()
+            names = [row[1] for row in columns]
+            rows = connection.execute(f"SELECT * FROM {table_row}").fetchall()
+            durable_state[table_row] = [dict(zip(names, row)) for row in rows]
+
+    raw_size = len(
+        json.dumps(durable_state, sort_keys=True, default=str, separators=(",", ":"))
+        .encode("utf-8")
+    )
     bounded_size = len(snapshot.to_json().encode("utf-8"))
 
     assert bounded_size > 0
