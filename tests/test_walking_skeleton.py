@@ -117,7 +117,6 @@ def _record_grounded_finding(repository: Path, database: Path, investigation_id)
         category=KnowledgeCategory.FACT,
         statement="README.md was observed in the fixture repository.",
         evidence_ids=(evidence.id,),
-        finding_ids=(finding.id,),
     )
     runtime.knowledge.save_knowledge(fact)
     return finding, evidence, fact
@@ -130,6 +129,10 @@ def test_walking_skeleton_reconstructs_bounded_context_after_restart(tmp_path: P
     runtime = build_runtime(_settings(repository, database))
     repository_observation = runtime.repository_observer.observe()
     git_observation = runtime.git_observer.observe()
+    (repository / "walking-skeleton-marker.txt").write_text(
+        "created after the initial observation to make that observation stale\n",
+        encoding="utf-8",
+    )
 
     intent = WorkItemIntent.from_json(FIXTURE.read_text(encoding="utf-8"))
     investigation = Investigation(intent)
@@ -219,6 +222,10 @@ def test_walking_skeleton_measurement_shows_bounded_projection(tmp_path: Path) -
 
     repository_observation = runtime.repository_observer.observe()
     git_observation = runtime.git_observer.observe()
+    (repository / "walking-skeleton-marker.txt").write_text(
+        "created after the initial observation to make that observation stale\n",
+        encoding="utf-8",
+    )
     intent = WorkItemIntent.from_json(FIXTURE.read_text(encoding="utf-8"))
     investigation = Investigation(intent)
     runtime.investigations.create(
