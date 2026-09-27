@@ -37,6 +37,19 @@ def _iso(value: datetime) -> str:
     return value.isoformat().replace("+00:00", "Z")
 
 
+_REF_TARGET_COLUMNS = {
+    "knowledge_evidence": "evidence_id",
+    "knowledge_findings": "finding_id",
+    "knowledge_history_evidence": "evidence_id",
+    "knowledge_history_findings": "finding_id",
+    "question_evidence": "evidence_id",
+    "question_findings": "finding_id",
+    "question_knowledge": "knowledge_id",
+    "action_evidence": "evidence_id",
+    "action_findings": "finding_id",
+}
+
+
 class SQLiteInvestigationKnowledgeRepository:
     """Persist investigation knowledge while retaining bounded retrieval APIs."""
 
@@ -555,9 +568,13 @@ class SQLiteInvestigationKnowledgeRepository:
     def _insert_refs(
         connection: sqlite3.Connection, table: str, owner_column: str, owner_id: UUID, ids: tuple[UUID, ...]
     ) -> None:
+        try:
+            target_column = _REF_TARGET_COLUMNS[table]
+        except KeyError as exc:
+            raise ValueError(f"unsupported reference table: {table}") from exc
         for entity_id in ids:
             connection.execute(
-                f"INSERT INTO {table} ({owner_column}, {table.split('_')[1]}_id) VALUES (?, ?)",
+                f"INSERT INTO {table} ({owner_column}, {target_column}) VALUES (?, ?)",
                 (_uuid(owner_id), _uuid(entity_id)),
             )
 
@@ -570,7 +587,10 @@ class SQLiteInvestigationKnowledgeRepository:
 
     @staticmethod
     def _refs(connection: sqlite3.Connection, table: str, owner_column: str, owner_id) -> tuple[UUID, ...]:
-        target_column = f"{table.split('_')[1]}_id"
+        try:
+            target_column = _REF_TARGET_COLUMNS[table]
+        except KeyError as exc:
+            raise ValueError(f"unsupported reference table: {table}") from exc
         rows = connection.execute(
             f"SELECT {target_column} FROM {table} WHERE {owner_column} = ? ORDER BY {target_column}",
             (_uuid(owner_id),),
