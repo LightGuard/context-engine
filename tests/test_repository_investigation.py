@@ -13,6 +13,7 @@ from context_engine.persistence.sqlite import (
     SQLiteInvestigationKnowledgeRepository,
     SQLiteInvestigationLifecycleRepository,
     SQLiteInvestigationRepository,
+    SQLiteGraphRepository,
     SQLiteProvenanceRepository,
 )
 
