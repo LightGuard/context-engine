@@ -91,7 +91,7 @@ def test_observation_and_evidence_require_traceable_provenance() -> None:
 def test_observation_is_not_a_finding() -> None:
     source = provenance()
     observation = Observation("Method calls payment service", (source,))
-    finding = Finding("Payment processing is part of this workflow", observation_ids=(observation.id,))
+    finding = Finding("Payment processing is part of this workflow", evidence_ids=(uuid4(),))
 
     assert observation.content != finding.statement
     assert finding.observation_ids == (observation.id,)
