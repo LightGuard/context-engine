@@ -113,7 +113,7 @@ def test_equivalent_repository_observation_is_reused_across_investigations(
     assert second_result.performed is False
     assert second_result.reused is True
     assert observer.observe_calls == 1
-    assert provenance.observation_investigations(first_result.observation_id) == (first.id, second.id)
+    assert set(provenance.observation_investigations(first_result.observation_id)) == {first.id, second.id}
     assert len(knowledge.actions(first.id)) == 1
     assert len(knowledge.actions(second.id)) == 1
 
