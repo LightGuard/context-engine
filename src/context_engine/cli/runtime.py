@@ -11,7 +11,6 @@ from context_engine.affordances import (
 )
 from context_engine.config import Settings
 from context_engine.context import ContextSnapshotProjector
-from context_engine.domain import UUID  # type: ignore[attr-defined]
 from context_engine.investigation import RepositoryInvestigationAction
 from context_engine.observation import GitObserver, RepositoryObserver
 from context_engine.persistence.sqlite import (
