@@ -1,5 +1,6 @@
 """SQLite persistence adapter."""
 
+from context_engine.persistence.sqlite.affordances import SQLiteAffordanceRepository
 from context_engine.persistence.sqlite.database import SQLiteDatabase, SQLitePersistenceError
 from context_engine.persistence.sqlite.graph import (
     INITIAL_RELATIONSHIP_TYPES,
@@ -13,6 +14,7 @@ from context_engine.persistence.sqlite.lifecycle import SQLiteInvestigationLifec
 from context_engine.persistence.sqlite.knowledge import SQLiteInvestigationKnowledgeRepository
 
 __all__ = [
+    "SQLiteAffordanceRepository",
     "INITIAL_RELATIONSHIP_TYPES",
     "MAX_TRAVERSAL_DEPTH",
     "SQLiteDatabase",
