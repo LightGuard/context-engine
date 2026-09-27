@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import sqlite3
 from collections.abc import Sequence
 
 from context_engine.cli.commands import affordances, context, findings, init, investigate, observe
@@ -115,7 +116,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ConfigurationError as exc:
         emit_error("configuration-error", str(exc), as_json=getattr(args, "json", False))
         return EXIT_INVALID_INPUT
-    except SQLitePersistenceError as exc:
+    except (SQLitePersistenceError, sqlite3.Error) as exc:
         emit_error("operational-error", str(exc), as_json=getattr(args, "json", False))
         return EXIT_OPERATIONAL
     except (ValueError, OSError) as exc:
