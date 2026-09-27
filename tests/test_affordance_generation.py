@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from context_engine.affordances import DeterministicAffordanceGenerator
@@ -64,8 +65,8 @@ def action(
     return InvestigationAction(
         investigation_id=investigation_id,
         action_type="repository_observation",
-        started_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc),
-        completed_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc),
+        started_at=datetime.now(timezone.utc),
+        completed_at=datetime.now(timezone.utc),
         status=status,
         outcome=outcome,
         provenance=Provenance(
