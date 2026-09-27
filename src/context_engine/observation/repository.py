@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import json
 import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -88,6 +89,17 @@ class RepositoryObserverConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class RepositoryObservationInspection:
+    """Deterministic repository state prepared before persistence."""
+
+    repository_id: str
+    repository_state: str
+    configuration_fingerprint: str
+    entries: tuple["_Entry", ...]
+    failures: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RepositoryObservationResult:
     observation_id: UUID
     repository_id: str
@@ -134,11 +146,27 @@ class RepositoryObserver:
         self.evidence_store = evidence_store
         self.config = config or RepositoryObserverConfig()
 
-    def observe(self) -> RepositoryObservationResult:
-        run_id = uuid4()
+    def inspect(self) -> RepositoryObservationInspection:
         entries, failures = self._discover()
-        repository_id = str(self.repository_root)
-        repository_state = self._state_hash(entries, failures)
+        return RepositoryObservationInspection(
+            repository_id=str(self.repository_root),
+            repository_state=self._state_hash(entries, failures),
+            configuration_fingerprint=self.configuration_fingerprint(),
+            entries=tuple(entries),
+            failures=tuple(failures),
+        )
+
+    def observe(
+        self,
+        *,
+        inspection: RepositoryObservationInspection | None = None,
+    ) -> RepositoryObservationResult:
+        run_id = uuid4()
+        inspection = inspection or self.inspect()
+        entries = list(inspection.entries)
+        failures = list(inspection.failures)
+        repository_id = inspection.repository_id
+        repository_state = inspection.repository_state
         observation = Observation(
             content=(
                 f"repository observation discovered {len(entries)} entries "
@@ -151,6 +179,7 @@ class RepositoryObserver:
                     source_id=str(run_id),
                     repository_id=repository_id,
                     repository_state=repository_state,
+                    content_hash=inspection.configuration_fingerprint,
                 ),
             ),
         )
@@ -223,6 +252,16 @@ class RepositoryObserver:
             relationship_ids=tuple(relationship_ids),
             failure_evidence_ids=tuple(failure_evidence_ids),
         )
+
+    def configuration_fingerprint(self) -> str:
+        payload = {
+            "exclusions": sorted(self.config.exclusions),
+            "replace_default_exclusions": self.config.replace_default_exclusions,
+            "max_hash_bytes": self.config.max_hash_bytes,
+        }
+        return hashlib.sha256(
+            json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
 
     def _discover(self) -> tuple[list[_Entry], list[tuple[str, str]]]:
         entries: list[_Entry] = []
