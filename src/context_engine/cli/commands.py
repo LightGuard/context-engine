@@ -47,7 +47,7 @@ def investigate(
     runtime: CliRuntime,
     intent_source: str,
     *,
-    stdin: TextIO = sys.stdin,
+    stdin: TextIO | None = None,
 ) -> dict[str, object]:
     intent = _read_intent(intent_source, stdin=stdin)
 
@@ -173,9 +173,14 @@ def build_snapshot(
     return runtime.snapshot_projector.project(context, budget=budget)
 
 
-def _read_intent(source: str, *, stdin: TextIO) -> WorkItemIntent:
+def _read_intent(source: str, *, stdin: TextIO | None) -> WorkItemIntent:
     try:
-        text = stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
+        if source == "-":
+            if stdin is None:
+                stdin = sys.stdin
+            text = stdin.read()
+        else:
+            text = Path(source).read_text(encoding="utf-8")
     except OSError as exc:
         raise ValueError(f"cannot read work-item intent '{source}': {exc}") from exc
     return WorkItemIntent.from_json(text)
