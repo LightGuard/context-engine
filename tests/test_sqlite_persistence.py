@@ -14,7 +14,7 @@ def test_initialize_creates_database_and_applies_schema(tmp_path) -> None:
     database.initialize()
 
     assert database.path.exists()
-    assert database.schema_version() == database.latest_schema_version == 7
+    assert database.schema_version() == database.latest_schema_version == 8
     with database.read() as connection:
         for table in (
             "engine_metadata",
@@ -27,6 +27,7 @@ def test_initialize_creates_database_and_applies_schema(tmp_path) -> None:
             "evidence_provenance",
             "findings",
             "finding_support",
+            "affordances",
         ):
             assert connection.execute(
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
