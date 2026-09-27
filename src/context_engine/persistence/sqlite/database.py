@@ -63,7 +63,7 @@ class SQLiteDatabase:
             connection.close()
 
     def _open_connection(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path)
+        connection = sqlite3.connect(self.path, timeout=5.0)
         connection.execute("PRAGMA foreign_keys = ON")
         journal_mode = connection.execute("PRAGMA journal_mode = WAL").fetchone()[0]
         if str(journal_mode).lower() != "wal":
