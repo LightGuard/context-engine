@@ -61,12 +61,15 @@ class DeterministicAffordanceGenerator:
             configuration_fingerprint=inspection.configuration_fingerprint,
         )
 
-        if existing_observation is not None and not self._needs_retry(
+        matching_action = self._matching_action(
             investigation_id,
             inspection.repository_id,
             inspection.repository_state,
             inspection.configuration_fingerprint,
-        ):
+        )
+        if existing_observation is not None and matching_action != "partial":
+            return ()
+        if matching_action == "completed":
             return ()
 
         affordance = Affordance(
@@ -105,13 +108,13 @@ class DeterministicAffordanceGenerator:
 
         return (affordance,)
 
-    def _needs_retry(
+    def _matching_action(
         self,
         investigation_id: UUID,
         repository_id: str,
         repository_state: str,
         configuration_fingerprint: str,
-    ) -> bool:
+    ) -> str | None:
         for action in self.actions.actions(
             investigation_id,
             completed_only=True,
@@ -125,10 +128,12 @@ class DeterministicAffordanceGenerator:
                 and provenance.repository_state == repository_state
                 and provenance.content_hash == configuration_fingerprint
                 and action.status is ActionStatus.COMPLETED
-                and action.outcome == "partial"
             ):
-                return True
-        return False
+                if action.outcome == "partial":
+                    return "partial"
+                if action.outcome in {"completed", "reused"}:
+                    return "completed"
+        return None
 
     @staticmethod
     def _validate(affordance: Affordance) -> None:
