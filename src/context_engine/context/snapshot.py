@@ -237,8 +237,15 @@ class ContextSnapshotProjector:
         }
         return tuple(
             ContextSnapshotProjector._provenance(
-                next(e for e in context.evidence if
-                     (e.provenance.source_type, e.provenance.source_id, e.provenance.repository_state) == key).provenance
+                next(
+                    e.provenance
+                    for e in context.evidence
+                    if (
+                        e.provenance.source_type,
+                        e.provenance.source_id,
+                        e.provenance.repository_state,
+                    ) == key
+                )
             )
             for key in sorted(values, key=str)
         )
