@@ -328,7 +328,6 @@ class SQLiteInvestigationKnowledgeRepository:
                     evidence_ids=finding.evidence_ids,
                 ),
             )
-        self._ensure_graph_entity(finding.id, "finding", finding.statement, investigation_id)
 
     def get_finding(self, finding_id: UUID) -> Finding | None:
         with self.database.read() as connection:
@@ -492,6 +491,7 @@ class SQLiteInvestigationKnowledgeRepository:
                         explanation=row[2],
                         status=FindingStatus(row[3]),
                         created_at=_timestamp(row[4]),
+                        investigation_id=investigation_id,
                         observation_ids=tuple(_parse_uuid(v) for k, v in support if k == "observation"),
                         evidence_ids=tuple(_parse_uuid(v) for k, v in support if k == "evidence"),
                     )
@@ -771,6 +771,36 @@ class SQLiteInvestigationKnowledgeRepository:
             (history_id,),
         ).fetchall()
         return tuple(_parse_uuid(row[0]) for row in rows)
+
+    @staticmethod
+    def _ensure_graph_entity_in_connection(
+        connection: sqlite3.Connection,
+        entity_id: UUID,
+        entity_type: str,
+        statement: str | None,
+        investigation_id: UUID | None,
+    ) -> None:
+        import json
+        attributes = {}
+        if statement is not None:
+            attributes["statement"] = statement
+        if investigation_id is not None:
+            attributes["investigation_id"] = str(investigation_id)
+        connection.execute(
+            """
+            INSERT INTO entities (id, entity_type, created_at, attributes_json)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                entity_type = excluded.entity_type,
+                attributes_json = excluded.attributes_json
+            """,
+            (
+                _uuid(entity_id),
+                entity_type,
+                _iso(datetime.now(timezone.utc)),
+                json.dumps(attributes, sort_keys=True, separators=(",", ":")),
+            ),
+        )
 
     def _ensure_graph_entity(
         self, entity_id: UUID, entity_type: str, statement: str | None, investigation_id: UUID | None
