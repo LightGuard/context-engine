@@ -3,11 +3,9 @@ from __future__ import annotations
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from uuid import UUID
-
 import pytest
 
-from context_engine.domain import Investigation, Provenance, WorkItemIntent
+from context_engine.domain import Investigation, InvestigationState, Provenance, WorkItemIntent
 from context_engine.investigation import RepositoryActionOutcome, RepositoryInvestigationAction
 from context_engine.observation.repository import RepositoryObserver
 from context_engine.persistence.sqlite import (
@@ -66,13 +64,9 @@ def make_investigation(investigations: SQLiteInvestigationRepository, index: str
 def make_action(root: Path, stores, *, observer=None) -> tuple[RepositoryInvestigationAction, CountingObserver]:
     database, provenance, knowledge, lifecycle, _ = stores
     if observer is None:
+        graph = SQLiteGraphRepository(database)
         observer = CountingObserver(
-            RepositoryObserver(root, 
-                __import__("context_engine.persistence.sqlite.graph", fromlist=["SQLiteGraphRepository"]).SQLiteGraphRepository(database),
-                __import__("context_engine.persistence.sqlite.graph", fromlist=["SQLiteGraphRepository"]).SQLiteGraphRepository(database),
-                provenance,
-                provenance,
-            )
+            RepositoryObserver(root, graph, graph, provenance, provenance)
         )
     action = RepositoryInvestigationAction(observer, provenance, knowledge, lifecycle)
     return action, observer
@@ -154,9 +148,9 @@ def test_partial_repository_observation_is_persisted_and_reported(
 def test_complete_investigation_cannot_execute_repository_action(tmp_path: Path, stores) -> None:
     _, _, _, lifecycle, investigations = stores
     investigation = make_investigation(investigations, "complete")
-    lifecycle.transition(investigation.id, __import__("context_engine.domain", fromlist=["InvestigationState"]).InvestigationState.INVESTIGATING)
-    lifecycle.transition(investigation.id, __import__("context_engine.domain", fromlist=["InvestigationState"]).InvestigationState.READY_FOR_PLAN, reason="ready")
-    lifecycle.transition(investigation.id, __import__("context_engine.domain", fromlist=["InvestigationState"]).InvestigationState.COMPLETE)
+    lifecycle.transition(investigation.id, InvestigationState.INVESTIGATING)
+    lifecycle.transition(investigation.id, InvestigationState.READY_FOR_PLAN, reason="ready")
+    lifecycle.transition(investigation.id, InvestigationState.COMPLETE)
 
     action, _ = make_action(tmp_path, stores)
     with pytest.raises(ValueError, match="is complete"):
