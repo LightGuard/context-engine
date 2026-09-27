@@ -94,7 +94,7 @@ class SQLiteInvestigationKnowledgeRepository:
     ) -> KnowledgeItem:
         if not isinstance(category, KnowledgeCategory):
             raise ValueError("category must be a KnowledgeCategory")
-        with self.database.transaction() as connection:
+        with self.database.transaction(immediate=True) as connection:
             row = connection.execute(
                 """
                 SELECT investigation_id, statement, created_at, category
