@@ -109,11 +109,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             raise ValueError(f"unsupported command: {args.command}")
 
-        emit(args.command, result, as_json=args.json)
+        emit(args.command, result, as_json=getattr(args, "json", False))
         return 0
 
     except ConfigurationError as exc:
-        emit_error("configuration-error", str(exc), as_json=args.json)
+        emit_error("configuration-error", str(exc), as_json=getattr(args, "json", False))
         return EXIT_INVALID_INPUT
     except SQLitePersistenceError as exc:
         emit_error("operational-error", str(exc), as_json=args.json)
