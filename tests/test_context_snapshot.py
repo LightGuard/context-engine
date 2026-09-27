@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from uuid import uuid4
 
 from context_engine.context import ContextBudget, ContextSnapshotProjector, SnapshotContext
 from context_engine.domain import Evidence, Investigation, InvestigationState, Provenance, WorkItemIntent
@@ -71,7 +70,8 @@ def test_budget_omits_lower_priority_content_deterministically() -> None:
 
 def test_serialization_is_deterministic() -> None:
     projector = ContextSnapshotProjector()
-    assert projector.project(make_context()).to_json() == projector.project(make_context()).to_json()
+    context = make_context()
+    assert projector.project(context).to_json() == projector.project(context).to_json()
 
 
 def test_snapshot_excludes_raw_repository_content_and_history() -> None:
