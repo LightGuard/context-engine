@@ -7,7 +7,10 @@ import sys
 from typing import TextIO
 
 
-def emit(command: str, data: object, *, as_json: bool, stream: TextIO = sys.stdout) -> None:
+def emit(command: str, data: object, *, as_json: bool, stream: TextIO | None = None) -> None:
+    if stream is None:
+        stream = sys.stdout
+
     if as_json:
         payload = {"ok": True, "command": command, "data": data}
         print(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True), file=stream)
@@ -25,8 +28,11 @@ def emit_error(
     message: str,
     *,
     as_json: bool,
-    stream: TextIO = sys.stderr,
+    stream: TextIO | None = None,
 ) -> None:
+    if stream is None:
+        stream = sys.stderr
+
     if as_json:
         payload = {"ok": False, "error": {"code": code, "message": message}}
         print(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True), file=stream)
