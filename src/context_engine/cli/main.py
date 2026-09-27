@@ -116,7 +116,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         emit_error("configuration-error", str(exc), as_json=getattr(args, "json", False))
         return EXIT_INVALID_INPUT
     except SQLitePersistenceError as exc:
-        emit_error("operational-error", str(exc), as_json=args.json)
+        emit_error("operational-error", str(exc), as_json=getattr(args, "json", False))
         return EXIT_OPERATIONAL
     except (ValueError, OSError) as exc:
         emit_error("invalid-input", str(exc), as_json=args.json)
