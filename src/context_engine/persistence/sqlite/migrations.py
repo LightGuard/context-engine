@@ -360,6 +360,7 @@ MIGRATIONS = (
             "CREATE INDEX IF NOT EXISTS idx_investigation_findings_investigation ON investigation_findings(investigation_id, finding_id)",
             "CREATE INDEX IF NOT EXISTS idx_actions_investigation_completion ON investigation_actions(investigation_id, completed_at, started_at, id)",
         ),
+    ),
     Migration(
         version=7,
         statements=(
