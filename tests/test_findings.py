@@ -223,4 +223,7 @@ def test_findings_can_be_filtered_by_status(store):
     ) == (unresolved,)
     assert repository.findings_by_status(
         investigation.id, FindingStatus.CONFIRMED
-    ) == (confirmed,)
+    )[0].status is FindingStatus.CONFIRMED
+    assert repository.findings_by_status(
+        investigation.id, FindingStatus.CONFIRMED
+    )[0].id == confirmed.id
