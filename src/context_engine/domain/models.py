@@ -176,22 +176,3 @@ class Finding:
         object.__setattr__(self, "evidence_ids", tuple(dict.fromkeys(self.evidence_ids)))
 
 
-@dataclass(frozen=True, slots=True)
-class Affordance:
-    action: str
-    rationale: str
-    investigation_id: UUID
-    generation_context: str
-    id: UUID = field(default_factory=_new_id)
-    created_at: datetime = field(default_factory=_utc_now)
-    action_key: str | None = None
-
-    def __post_init__(self) -> None:
-        for name, value in (
-            ("action", self.action),
-            ("rationale", self.rationale),
-            ("generation_context", self.generation_context),
-        ):
-            if not value.strip():
-                raise ValueError(f"{name} must not be empty")
-        object.__setattr__(self, "created_at", _require_utc(self.created_at))
