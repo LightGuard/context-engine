@@ -4,11 +4,20 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
 
     steps:
+      # Debounce bursts of commits. A newer push cancels this run before
+      # expensive setup/tests begin, so CI starts only after 60s of quiet.
+      - name: Wait for quiet period
+        run: sleep 60
+
       - uses: actions/checkout@v4
 
       - uses: astral-sh/setup-uv@v5
