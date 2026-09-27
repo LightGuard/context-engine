@@ -102,6 +102,48 @@ class SQLiteProvenanceRepository:
             ),
         )
 
+    def find_observation_by_repository_state(
+        self,
+        repository_id: str,
+        repository_state: str,
+        *,
+        configuration_fingerprint: str,
+    ) -> UUID | None:
+        with self.database.read() as connection:
+            row = connection.execute(
+                """
+                SELECT observation_id
+                FROM observation_provenance
+                WHERE source_type = 'repository_observer'
+                  AND repository_id = ?
+                  AND repository_state = ?
+                  AND content_hash = ?
+                ORDER BY observation_id
+                LIMIT 1
+                """,
+                (repository_id, repository_state, configuration_fingerprint),
+            ).fetchone()
+        return _parse_uuid(row[0]) if row else None
+
+    def associate_observation(self, observation_id: UUID, investigation_id: UUID) -> None:
+        with self.database.transaction() as connection:
+            if connection.execute(
+                "SELECT 1 FROM observations WHERE id = ?", (_uuid(observation_id),)
+            ).fetchone() is None:
+                raise ValueError(f"unknown observation: {observation_id}")
+            if connection.execute(
+                "SELECT 1 FROM investigations WHERE id = ?", (_uuid(investigation_id),)
+            ).fetchone() is None:
+                raise ValueError(f"unknown investigation: {investigation_id}")
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO observation_investigations
+                    (observation_id, investigation_id)
+                VALUES (?, ?)
+                """,
+                (_uuid(observation_id), _uuid(investigation_id)),
+            )
+
     def observation_investigations(self, observation_id: UUID) -> tuple[UUID, ...]:
         with self.database.read() as connection:
             rows = connection.execute(
