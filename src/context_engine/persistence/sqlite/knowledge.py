@@ -6,7 +6,9 @@ import sqlite3
 from datetime import datetime, timezone
 from uuid import UUID
 
-from context_engine.domain import Evidence, Finding, Provenance
+from context_engine.domain import (
+    Entity, Evidence, Finding, FindingStatus, FindingStatusChange, Provenance, Relationship,
+)
 from context_engine.domain.knowledge import (
     ActionStatus,
     InvestigationAction,
@@ -19,6 +21,7 @@ from context_engine.domain.knowledge import (
     SnapshotBudget,
 )
 from context_engine.persistence.sqlite.database import SQLiteDatabase
+from context_engine.persistence.sqlite.graph import SQLiteGraphRepository
 
 
 def _uuid(value: UUID) -> str:
@@ -281,6 +284,173 @@ class SQLiteInvestigationKnowledgeRepository:
     def unknowns(self, investigation_id: UUID) -> tuple[KnowledgeItem, ...]:
         return self._knowledge_by_category(investigation_id, KnowledgeCategory.UNKNOWN)
 
+    def save_finding(self, finding: Finding, *, investigation_id: UUID) -> None:
+        if finding.investigation_id is not None and finding.investigation_id != investigation_id:
+            raise ValueError("finding investigation does not match association")
+        with self.database.transaction(immediate=True) as connection:
+            self._require_investigation(connection, investigation_id)
+            self._require_refs(connection, finding.evidence_ids, "evidence", "evidence")
+            self._require_refs(connection, finding.observation_ids, "observations", "observation")
+            connection.execute(
+                """
+                INSERT INTO findings (id, statement, explanation, status, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (_uuid(finding.id), finding.statement, finding.explanation, finding.status.value, _iso(finding.created_at)),
+            )
+            for observation_id in finding.observation_ids:
+                connection.execute(
+                    """
+                    INSERT INTO finding_support (finding_id, support_type, support_id)
+                    VALUES (?, 'observation', ?)
+                    """,
+                    (_uuid(finding.id), _uuid(observation_id)),
+                )
+            for evidence_id in finding.evidence_ids:
+                connection.execute(
+                    """
+                    INSERT INTO finding_support (finding_id, support_type, support_id)
+                    VALUES (?, 'evidence', ?)
+                    """,
+                    (_uuid(finding.id), _uuid(evidence_id)),
+                )
+            connection.execute(
+                "INSERT INTO investigation_findings (investigation_id, finding_id) VALUES (?, ?)",
+                (_uuid(investigation_id), _uuid(finding.id)),
+            )
+            self._append_finding_status(
+                connection,
+                FindingStatusChange(
+                    finding_id=finding.id,
+                    new_status=finding.status,
+                    prior_status=None,
+                    changed_at=finding.created_at,
+                    evidence_ids=finding.evidence_ids,
+                ),
+            )
+
+    def get_finding(self, finding_id: UUID) -> Finding | None:
+        with self.database.read() as connection:
+            row = connection.execute(
+                "SELECT id, statement, explanation, status, created_at FROM findings WHERE id = ?",
+                (_uuid(finding_id),),
+            ).fetchone()
+            if row is None:
+                return None
+            return self._finding_from_row(connection, row)
+
+    def findings_by_status(
+        self, investigation_id: UUID, status: FindingStatus
+    ) -> tuple[Finding, ...]:
+        if not isinstance(status, FindingStatus):
+            raise ValueError("status must be a FindingStatus")
+        with self.database.read() as connection:
+            rows = connection.execute(
+                """
+                SELECT f.id, f.statement, f.explanation, f.status, f.created_at
+                FROM findings f
+                JOIN investigation_findings i ON i.finding_id = f.id
+                WHERE i.investigation_id = ? AND f.status = ?
+                ORDER BY f.created_at, f.id
+                """,
+                (_uuid(investigation_id), status.value),
+            ).fetchall()
+            return tuple(self._finding_from_row(connection, row) for row in rows)
+
+    def change_finding_status(
+        self,
+        finding_id: UUID,
+        status: FindingStatus,
+        *,
+        evidence_ids: tuple[UUID, ...],
+    ) -> Finding:
+        if not isinstance(status, FindingStatus):
+            raise ValueError("status must be a FindingStatus")
+        if not evidence_ids:
+            raise ValueError("finding status changes require supporting evidence")
+        with self.database.transaction(immediate=True) as connection:
+            row = connection.execute(
+                "SELECT id, statement, explanation, status, created_at FROM findings WHERE id = ?",
+                (_uuid(finding_id),),
+            ).fetchone()
+            if row is None:
+                raise ValueError(f"unknown finding: {finding_id}")
+            self._require_refs(connection, evidence_ids, "evidence", "evidence")
+            prior = FindingStatus(row[3])
+            changed_at = datetime.now(timezone.utc)
+            self._append_finding_status(
+                connection,
+                FindingStatusChange(
+                    finding_id=finding_id,
+                    new_status=status,
+                    prior_status=prior,
+                    changed_at=changed_at,
+                    evidence_ids=evidence_ids,
+                ),
+            )
+            connection.execute(
+                "UPDATE findings SET status = ? WHERE id = ?",
+                (status.value, _uuid(finding_id)),
+            )
+            return self._finding_from_row(connection, row[:3] + (status.value, row[4]))
+
+    def finding_status_history(self, finding_id: UUID) -> tuple[FindingStatusChange, ...]:
+        with self.database.read() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, finding_id, prior_status, new_status, changed_at
+                FROM finding_status_history
+                WHERE finding_id = ? ORDER BY changed_at, id
+                """,
+                (_uuid(finding_id),),
+            ).fetchall()
+            return tuple(
+                FindingStatusChange(
+                    id=_parse_uuid(row[0]),
+                    finding_id=_parse_uuid(row[1]),
+                    prior_status=FindingStatus(row[2]) if row[2] else None,
+                    new_status=FindingStatus(row[3]),
+                    changed_at=_timestamp(row[4]),
+                    evidence_ids=self._finding_status_evidence(connection, row[0]),
+                )
+                for row in rows
+            )
+
+    def add_finding_relationship(
+        self,
+        source_finding_id: UUID,
+        relationship_type: str,
+        target_id: UUID,
+        *,
+        target_kind: str,
+        evidence_ids: tuple[UUID, ...] = (),
+    ) -> Relationship:
+        if target_kind not in {"finding", "knowledge", "question"}:
+            raise ValueError("target_kind must be finding, knowledge, or question")
+        if not relationship_type.strip():
+            raise ValueError("relationship_type must not be empty")
+        with self.database.transaction() as connection:
+            self._require_row(connection, "findings", source_finding_id, "finding")
+            target_table = {
+                "finding": "findings",
+                "knowledge": "investigation_knowledge",
+                "question": "investigation_questions",
+            }[target_kind]
+            self._require_row(connection, target_table, target_id, target_kind)
+            self._require_refs(connection, evidence_ids, "evidence", "evidence")
+        self._ensure_graph_entity(source_finding_id, "finding", None, None)
+        self._ensure_graph_entity(target_id, target_kind, None, None)
+        relationship = Relationship(
+            source_id=source_finding_id,
+            relationship_type=relationship_type,
+            target_id=target_id,
+        )
+        SQLiteGraphRepository(self.database).save_relationship(
+            relationship,
+            provenance=[("evidence", evidence_id) for evidence_id in evidence_ids],
+        )
+        return relationship
+
     def associate_finding(self, investigation_id: UUID, finding_id: UUID) -> None:
         with self.database.transaction() as connection:
             self._require_investigation(connection, investigation_id)
@@ -297,7 +467,7 @@ class SQLiteInvestigationKnowledgeRepository:
         with self.database.read() as connection:
             rows = connection.execute(
                 """
-                SELECT f.id, f.statement, f.created_at
+                SELECT f.id, f.statement, f.explanation, f.status, f.created_at
                 FROM findings f
                 JOIN investigation_findings i ON i.finding_id = f.id
                 WHERE i.investigation_id = ?
@@ -318,7 +488,10 @@ class SQLiteInvestigationKnowledgeRepository:
                     Finding(
                         id=_parse_uuid(row[0]),
                         statement=row[1],
-                        created_at=_timestamp(row[2]),
+                        explanation=row[2],
+                        status=FindingStatus(row[3]),
+                        created_at=_timestamp(row[4]),
+                        investigation_id=investigation_id,
                         observation_ids=tuple(_parse_uuid(v) for k, v in support if k == "observation"),
                         evidence_ids=tuple(_parse_uuid(v) for k, v in support if k == "evidence"),
                     )
@@ -542,6 +715,103 @@ class SQLiteInvestigationKnowledgeRepository:
             ),
             evidence_ids=self._refs(connection, "action_evidence", "action_id", row[0]),
             finding_ids=self._refs(connection, "action_findings", "action_id", row[0]),
+        )
+
+    def _finding_from_row(self, connection: sqlite3.Connection, row) -> Finding:
+        support = connection.execute(
+            """
+            SELECT support_type, support_id FROM finding_support
+            WHERE finding_id = ? ORDER BY support_type, support_id
+            """,
+            (row[0],),
+        ).fetchall()
+        return Finding(
+            id=_parse_uuid(row[0]),
+            statement=row[1],
+            explanation=row[2],
+            status=FindingStatus(row[3]),
+            created_at=_timestamp(row[4]),
+            observation_ids=tuple(_parse_uuid(v) for k, v in support if k == "observation"),
+            evidence_ids=tuple(_parse_uuid(v) for k, v in support if k == "evidence"),
+            investigation_id=self._finding_investigation(connection, _parse_uuid(row[0])),
+        )
+
+    @staticmethod
+    def _finding_investigation(connection: sqlite3.Connection, finding_id: UUID) -> UUID | None:
+        row = connection.execute(
+            "SELECT investigation_id FROM investigation_findings WHERE finding_id = ? ORDER BY investigation_id LIMIT 1",
+            (_uuid(finding_id),),
+        ).fetchone()
+        return _parse_uuid(row[0]) if row else None
+
+    @staticmethod
+    def _append_finding_status(connection: sqlite3.Connection, change: FindingStatusChange) -> None:
+        connection.execute(
+            """
+            INSERT INTO finding_status_history
+                (id, finding_id, prior_status, new_status, changed_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                _uuid(change.id), _uuid(change.finding_id),
+                change.prior_status.value if change.prior_status else None,
+                change.new_status.value, _iso(change.changed_at),
+            ),
+        )
+        for evidence_id in change.evidence_ids:
+            connection.execute(
+                "INSERT INTO finding_status_evidence (history_id, evidence_id) VALUES (?, ?)",
+                (_uuid(change.id), _uuid(evidence_id)),
+            )
+
+    @staticmethod
+    def _finding_status_evidence(connection: sqlite3.Connection, history_id: str) -> tuple[UUID, ...]:
+        rows = connection.execute(
+            "SELECT evidence_id FROM finding_status_evidence WHERE history_id = ? ORDER BY evidence_id",
+            (history_id,),
+        ).fetchall()
+        return tuple(_parse_uuid(row[0]) for row in rows)
+
+    @staticmethod
+    def _ensure_graph_entity_in_connection(
+        connection: sqlite3.Connection,
+        entity_id: UUID,
+        entity_type: str,
+        statement: str | None,
+        investigation_id: UUID | None,
+    ) -> None:
+        import json
+        attributes = {}
+        if statement is not None:
+            attributes["statement"] = statement
+        if investigation_id is not None:
+            attributes["investigation_id"] = str(investigation_id)
+        connection.execute(
+            """
+            INSERT INTO entities (id, entity_type, created_at, attributes_json)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                entity_type = excluded.entity_type,
+                attributes_json = excluded.attributes_json
+            """,
+            (
+                _uuid(entity_id),
+                entity_type,
+                _iso(datetime.now(timezone.utc)),
+                json.dumps(attributes, sort_keys=True, separators=(",", ":")),
+            ),
+        )
+
+    def _ensure_graph_entity(
+        self, entity_id: UUID, entity_type: str, statement: str | None, investigation_id: UUID | None
+    ) -> None:
+        attributes = {}
+        if statement is not None:
+            attributes["statement"] = statement
+        if investigation_id is not None:
+            attributes["investigation_id"] = str(investigation_id)
+        SQLiteGraphRepository(self.database).save_entity(
+            Entity(entity_type=entity_type, id=entity_id, attributes=attributes)
         )
 
     @staticmethod

@@ -360,6 +360,33 @@ MIGRATIONS = (
             "CREATE INDEX IF NOT EXISTS idx_investigation_findings_investigation ON investigation_findings(investigation_id, finding_id)",
             "CREATE INDEX IF NOT EXISTS idx_actions_investigation_completion ON investigation_actions(investigation_id, completed_at, started_at, id)",
         ),
+    ),
+    Migration(
+        version=7,
+        statements=(
+            "ALTER TABLE findings ADD COLUMN explanation TEXT",
+            "ALTER TABLE findings ADD COLUMN status TEXT NOT NULL DEFAULT 'unresolved' CHECK (status IN ('unresolved', 'confirmed', 'rejected'))",
+            """
+            CREATE TABLE IF NOT EXISTS finding_status_history (
+                id TEXT PRIMARY KEY,
+                finding_id TEXT NOT NULL REFERENCES findings(id),
+                prior_status TEXT CHECK (
+                    prior_status IS NULL OR prior_status IN ('unresolved', 'confirmed', 'rejected')
+                ),
+                new_status TEXT NOT NULL CHECK (new_status IN ('unresolved', 'confirmed', 'rejected')),
+                changed_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS finding_status_evidence (
+                history_id TEXT NOT NULL REFERENCES finding_status_history(id),
+                evidence_id TEXT NOT NULL REFERENCES evidence(id),
+                PRIMARY KEY (history_id, evidence_id)
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_finding_status_history_finding ON finding_status_history(finding_id, changed_at, id)",
+            "CREATE INDEX IF NOT EXISTS idx_finding_status_history_status ON finding_status_history(new_status, changed_at, id)",
+        ),
     )
 
 )

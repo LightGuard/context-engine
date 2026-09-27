@@ -129,9 +129,9 @@ def test_finding_round_trip_preserves_supporting_observations_and_evidence(prove
 
 
 def test_finding_requires_persisted_support(provenance):
-    finding = Finding(statement="unsupported finding", observation_ids=(uuid4(),))
+    finding = Finding(statement="unsupported finding", evidence_ids=(uuid4(),))
 
-    with pytest.raises(ValueError, match="unknown observation"):
+    with pytest.raises(ValueError, match="unknown evidence"):
         provenance.save_finding(finding)
 
     assert provenance.get_finding(finding.id) is None
@@ -147,10 +147,11 @@ def test_finding_write_is_atomic_when_one_support_reference_is_invalid(provenanc
 
     finding = Finding(
         statement="partially supported finding",
-        observation_ids=(observation.id, uuid4()),
+        observation_ids=(observation.id,),
+        evidence_ids=(uuid4(),)
     )
 
-    with pytest.raises(ValueError, match="unknown observation"):
+    with pytest.raises(ValueError, match="unknown evidence"):
         provenance.save_finding(finding)
 
     assert provenance.get_finding(finding.id) is None

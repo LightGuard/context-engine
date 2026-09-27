@@ -163,7 +163,11 @@ def test_finding_association_and_supporting_evidence(store):
     repository = SQLiteInvestigationKnowledgeRepository(database)
     repository.associate_finding(investigation.id, finding.id)
 
-    assert repository.findings(investigation.id) == (finding,)
+    retrieved = repository.findings(investigation.id)
+    assert len(retrieved) == 1
+    assert retrieved[0].id == finding.id
+    assert retrieved[0].investigation_id == investigation.id
+    assert retrieved[0].evidence_ids == finding.evidence_ids
     assert repository.supporting_evidence(investigation.id) == (evidence,)
 
 

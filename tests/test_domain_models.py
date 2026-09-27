@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -91,7 +91,11 @@ def test_observation_and_evidence_require_traceable_provenance() -> None:
 def test_observation_is_not_a_finding() -> None:
     source = provenance()
     observation = Observation("Method calls payment service", (source,))
-    finding = Finding("Payment processing is part of this workflow", observation_ids=(observation.id,))
+    finding = Finding(
+        "Payment processing is part of this workflow",
+        observation_ids=(observation.id,),
+        evidence_ids=(uuid4(),),
+    )
 
     assert observation.content != finding.statement
     assert finding.observation_ids == (observation.id,)
