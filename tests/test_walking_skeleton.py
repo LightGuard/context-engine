@@ -11,6 +11,7 @@ from context_engine.domain import (
     Evidence,
     Finding,
     Investigation,
+    WorkItemIntent,
     KnowledgeCategory,
     KnowledgeItem,
     Provenance,
@@ -130,7 +131,7 @@ def test_walking_skeleton_reconstructs_bounded_context_after_restart(tmp_path: P
     repository_observation = runtime.repository_observer.observe()
     git_observation = runtime.git_observer.observe()
 
-    intent = Investigation.from_json(FIXTURE.read_text(encoding="utf-8"))
+    intent = WorkItemIntent.from_json(FIXTURE.read_text(encoding="utf-8"))
     investigation = Investigation(intent)
     runtime.investigations.create(
         investigation,
@@ -218,7 +219,7 @@ def test_walking_skeleton_measurement_shows_bounded_projection(tmp_path: Path) -
 
     repository_observation = runtime.repository_observer.observe()
     git_observation = runtime.git_observer.observe()
-    intent = Investigation.from_json(FIXTURE.read_text(encoding="utf-8"))
+    intent = WorkItemIntent.from_json(FIXTURE.read_text(encoding="utf-8"))
     investigation = Investigation(intent)
     runtime.investigations.create(
         investigation,
@@ -245,6 +246,11 @@ def test_walking_skeleton_measurement_shows_bounded_projection(tmp_path: Path) -
         budget=ContextBudget(),
     )
 
+    raw_files = {
+        str(path.relative_to(repository)): path.read_text(encoding="utf-8")
+        for path in repository.rglob("*")
+        if path.is_file() and ".git" not in path.parts
+    }
     raw_state = {
         "repository_observation": {
             "id": str(repository_observation.observation_id),
@@ -256,6 +262,7 @@ def test_walking_skeleton_measurement_shows_bounded_projection(tmp_path: Path) -
             "repository_state": git_observation.repository_state,
             "commit_sha": git_observation.commit_sha,
         },
+        "files": raw_files,
         "finding": str(finding.id),
         "evidence": str(evidence.id),
     }
@@ -263,7 +270,7 @@ def test_walking_skeleton_measurement_shows_bounded_projection(tmp_path: Path) -
     bounded_size = len(snapshot.to_json().encode("utf-8"))
 
     assert bounded_size > 0
-    assert bounded_size < raw_size + 512
+    assert raw_size > bounded_size
     assert snapshot.budget["estimated_tokens"] <= snapshot.budget["max_tokens"]
 
 
