@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "provider": "local",
+  "work_item_id": "walking-skeleton-1",
+  "title": "Demonstrate durable context reconstruction",
+  "description": "Prove that a bounded context can be reconstructed from durable investigation state after a process restart.",
+  "acceptance_criteria": [
+    {
+      "id": "criterion-1",
+      "text": "The final process reconstructs useful bounded context from SQLite."
+    }
+  ],
+  "metadata": {
+    "scenario": "walking-skeleton"
+  }
+}
