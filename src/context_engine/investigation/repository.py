@@ -6,16 +6,12 @@ import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import StrEnum
+from pathlib import Path
+from typing import Protocol
 from uuid import UUID
 
 from context_engine.domain import InvestigationState, Provenance
 from context_engine.domain.knowledge import ActionStatus, InvestigationAction
-from context_engine.observation.repository import (
-    RepositoryObservationError,
-    RepositoryObserver,
-)
-from context_engine.persistence.sqlite.knowledge import SQLiteInvestigationKnowledgeRepository
-from context_engine.persistence.sqlite.provenance import SQLiteProvenanceRepository
 
 
 class RepositoryActionOutcome(StrEnum):
@@ -43,9 +39,55 @@ class RepositoryInvestigationResult:
     failure_evidence_ids: tuple[UUID, ...] = ()
 
 
-class LifecycleReader:
-    def current_state(self, investigation_id: UUID) -> InvestigationState | None:
-        raise NotImplementedError
+class RepositoryObservationInspection(Protocol):
+    repository_id: str
+    repository_state: str
+    configuration_fingerprint: str
+    entries: tuple[object, ...]
+    failures: tuple[tuple[str, str], ...]
+
+
+class RepositoryObservationResult(Protocol):
+    observation_id: UUID
+    repository_id: str
+    repository_state: str
+    entity_ids: tuple[UUID, ...]
+    relationship_ids: tuple[UUID, ...]
+    failure_evidence_ids: tuple[UUID, ...]
+
+
+class RepositoryObservationPort(Protocol):
+    repository_root: Path
+
+    def configuration_fingerprint(self) -> str: ...
+
+    def inspect(self) -> RepositoryObservationInspection: ...
+
+    def observe(
+        self,
+        *,
+        inspection: RepositoryObservationInspection,
+    ) -> RepositoryObservationResult: ...
+
+
+class ObservationReusePort(Protocol):
+    def find_observation_by_repository_state(
+        self,
+        repository_id: str,
+        repository_state: str,
+        *,
+        configuration_fingerprint: str,
+    ) -> UUID | None: ...
+
+    def associate_observation(self, observation_id: UUID, investigation_id: UUID) -> None: ...
+
+
+class ActionRecordPort(Protocol):
+    def save_action(self, action: InvestigationAction) -> None: ...
+
+
+class LifecycleReader(Protocol):
+    def current_state(self, investigation_id: UUID) -> InvestigationState | None: ...
 
 
 class RepositoryInvestigationAction:
@@ -56,9 +98,9 @@ class RepositoryInvestigationAction:
 
     def __init__(
         self,
-        observer: RepositoryObserver,
-        provenance: SQLiteProvenanceRepository,
-        knowledge: SQLiteInvestigationKnowledgeRepository,
+        observer: RepositoryObservationPort,
+        provenance: ObservationReusePort,
+        knowledge: ActionRecordPort,
         lifecycle: LifecycleReader,
     ) -> None:
         self.observer = observer
@@ -120,7 +162,7 @@ class RepositoryInvestigationAction:
 
             try:
                 result = self.observer.observe(inspection=inspection)
-            except RepositoryObservationError as exc:
+            except RuntimeError as exc:
                 action = InvestigationAction(
                     investigation_id=investigation_id,
                     action_type="repository_observation",
