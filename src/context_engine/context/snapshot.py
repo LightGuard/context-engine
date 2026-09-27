@@ -232,7 +232,7 @@ class ContextSnapshotProjector:
     @staticmethod
     def _provenance_records(context: SnapshotContext) -> tuple[dict[str, object], ...]:
         values = {
-            (x.provenance.source_type, x.provenance.source_id, x.provenance.repository_state):
+            (x.provenance.source_type, x.provenance.source_id, x.provenance.repository_state)
             for x in context.evidence
         }
         return tuple(
