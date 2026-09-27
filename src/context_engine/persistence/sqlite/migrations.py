@@ -388,7 +388,29 @@ MIGRATIONS = (
             "CREATE INDEX IF NOT EXISTS idx_finding_status_history_status ON finding_status_history(new_status, changed_at, id)",
         ),
     )
-
+,
+    Migration(
+        version=8,
+        statements=(
+            """
+            CREATE TABLE IF NOT EXISTS affordances (
+                id TEXT NOT NULL,
+                investigation_id TEXT NOT NULL REFERENCES investigations(id),
+                kind TEXT NOT NULL,
+                reason TEXT NOT NULL,
+                prerequisites_json TEXT NOT NULL,
+                expected_information_json TEXT NOT NULL,
+                cost TEXT NOT NULL CHECK (cost IN ('low', 'medium', 'high')),
+                risk TEXT NOT NULL CHECK (risk IN ('low', 'medium', 'high')),
+                parameters_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (id, investigation_id)
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_affordances_investigation ON affordances(investigation_id, kind, id)",
+            "CREATE INDEX IF NOT EXISTS idx_affordances_identity ON affordances(id)",
+        ),
+    )
 )
 
 LATEST_SCHEMA_VERSION = MIGRATIONS[-1].version if MIGRATIONS else 0
