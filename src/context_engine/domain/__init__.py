@@ -1,5 +1,14 @@
 """Core domain vocabulary for Context Engine."""
 
+from context_engine.domain.affordance import (
+    Affordance,
+    AffordanceCost,
+    AffordanceKind,
+    AffordancePrerequisite,
+    AffordanceRisk,
+    ExpectedInformation,
+    deterministic_affordance_id,
+)
 from context_engine.domain.lifecycle import (
     Blocker,
     BlockerCategory,
@@ -20,7 +29,6 @@ from context_engine.domain.knowledge import (
     SnapshotBudget,
 )
 from context_engine.domain.models import (
-    Affordance,
     Entity,
     Evidence,
     Finding,
@@ -47,6 +55,12 @@ __all__ = [
     "KnowledgeItem",
     "KnowledgeStateChange",
     "Affordance",
+    "AffordanceCost",
+    "AffordanceKind",
+    "AffordancePrerequisite",
+    "AffordanceRisk",
+    "ExpectedInformation",
+    "deterministic_affordance_id",
     "Blocker",
     "BlockerCategory",
     "CURRENT_INTENT_SCHEMA_VERSION",

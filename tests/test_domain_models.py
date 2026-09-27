@@ -7,6 +7,11 @@ import pytest
 
 from context_engine.domain import (
     Affordance,
+    AffordanceCost,
+    AffordanceKind,
+    AffordancePrerequisite,
+    AffordanceRisk,
+    ExpectedInformation,
     Entity,
     Evidence,
     Finding,
@@ -106,7 +111,7 @@ def test_finding_requires_supporting_records() -> None:
         Finding("Unsupported conclusion")
 
 
-def test_affordance_contains_generation_context_but_no_execution_state() -> None:
+def test_affordance_contains_contract_fields_but_no_execution_state() -> None:
     investigation = Investigation(
         WorkItemIntent(
             provider="azure_devops",
@@ -115,15 +120,24 @@ def test_affordance_contains_generation_context_but_no_execution_state() -> None
         )
     )
     affordance = Affordance(
-        action="inspect payment handler",
-        rationale="The current findings leave the payment boundary uncertain.",
         investigation_id=investigation.id,
-        generation_context="finding:payment-boundary-v1",
-        action_key="inspect-payment-handler",
+        kind=AffordanceKind.INSPECT_REPOSITORY,
+        reason="The current findings leave the payment boundary uncertain.",
+        prerequisites=(
+            AffordancePrerequisite("finding", "payment-boundary-v1"),
+        ),
+        expected_information=(
+            ExpectedInformation("repository-evidence", "Payment handler implementation details"),
+        ),
+        cost=AffordanceCost.LOW,
+        risk=AffordanceRisk.LOW,
+        parameters={"path": "src/payment.py"},
     )
 
     assert affordance.investigation_id == investigation.id
-    assert affordance.generation_context
+    assert affordance.action == "inspect-repository"
+    assert affordance.prerequisites[0].reference_type == "finding"
+    assert affordance.expected_information[0].information_type == "repository-evidence"
     assert not hasattr(affordance, "status")
     assert not hasattr(affordance, "completed")
 
