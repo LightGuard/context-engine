@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from types import MappingProxyType
 from typing import Mapping
+from enum import Enum
 from uuid import UUID, uuid4
 
 from context_engine.domain.work_item import WorkItemIntent
@@ -126,9 +127,36 @@ class Evidence:
         object.__setattr__(self, "captured_at", _require_utc(self.captured_at))
 
 
+class FindingStatus(str, Enum):
+    UNRESOLVED = "unresolved"
+    CONFIRMED = "confirmed"
+    REJECTED = "rejected"
+
+
+@dataclass(frozen=True, slots=True)
+class FindingStatusChange:
+    finding_id: UUID
+    new_status: FindingStatus
+    prior_status: FindingStatus | None
+    changed_at: datetime = field(default_factory=_utc_now)
+    evidence_ids: tuple[UUID, ...] = ()
+    id: UUID = field(default_factory=_new_id)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.new_status, FindingStatus):
+            raise ValueError("new_status must be a FindingStatus")
+        if self.prior_status is not None and not isinstance(self.prior_status, FindingStatus):
+            raise ValueError("prior_status must be a FindingStatus or None")
+        object.__setattr__(self, "changed_at", _require_utc(self.changed_at))
+        object.__setattr__(self, "evidence_ids", tuple(dict.fromkeys(self.evidence_ids)))
+
+
 @dataclass(frozen=True, slots=True)
 class Finding:
     statement: str
+    investigation_id: UUID | None = None
+    explanation: str | None = None
+    status: FindingStatus = FindingStatus.UNRESOLVED
     observation_ids: tuple[UUID, ...] = ()
     evidence_ids: tuple[UUID, ...] = ()
     id: UUID = field(default_factory=_new_id)
@@ -137,11 +165,15 @@ class Finding:
     def __post_init__(self) -> None:
         if not self.statement.strip():
             raise ValueError("finding statement must not be empty")
-        if not self.observation_ids and not self.evidence_ids:
-            raise ValueError("finding requires at least one observation or evidence reference")
+        if not self.evidence_ids:
+            raise ValueError("finding requires at least one supporting evidence reference")
+        if not isinstance(self.status, FindingStatus):
+            raise ValueError("finding status must be a FindingStatus")
+        if self.explanation is not None and not self.explanation.strip():
+            raise ValueError("finding explanation must not be empty when provided")
         object.__setattr__(self, "created_at", _require_utc(self.created_at))
-        object.__setattr__(self, "observation_ids", tuple(self.observation_ids))
-        object.__setattr__(self, "evidence_ids", tuple(self.evidence_ids))
+        object.__setattr__(self, "observation_ids", tuple(dict.fromkeys(self.observation_ids)))
+        object.__setattr__(self, "evidence_ids", tuple(dict.fromkeys(self.evidence_ids)))
 
 
 @dataclass(frozen=True, slots=True)
