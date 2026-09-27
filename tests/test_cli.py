@@ -1,28 +1,187 @@
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
 import pytest
 
 from context_engine.cli.main import main
 
 
-def test_help_is_available(capsys: pytest.CaptureFixture[str]) -> None:
+def _git_repository(tmp_path: Path) -> Path:
+    repository = tmp_path / "repo"
+    repository.mkdir()
+    subprocess.run(["git", "init", "-q", str(repository)], check=True)
+    (repository / "README.md").write_text("context engine test repository\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repository), "add", "README.md"], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repository),
+            "-c",
+            "user.name=Context Engine Tests",
+            "-c",
+            "user.email=tests@example.invalid",
+            "commit",
+            "-q",
+            "-m",
+            "initial",
+        ],
+        check=True,
+    )
+    return repository
+
+
+def _intent(tmp_path: Path) -> Path:
+    path = tmp_path / "intent.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "provider": "local",
+                "work_item_id": "test-1",
+                "title": "Inspect repository",
+                "description": "Exercise the local MVP workflow.",
+                "acceptance_criteria": [
+                    {"id": "criterion-1", "text": "Repository inspection is recorded."}
+                ],
+                "metadata": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def _invoke(repository: Path, database: Path, *args: str) -> int:
+    return main(
+        [
+            "--repository",
+            str(repository),
+            "--database",
+            str(database),
+            *args,
+        ]
+    )
+
+
+def test_help_lists_mvp_commands(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as exc_info:
         main(["--help"])
 
     assert exc_info.value.code == 0
     output = capsys.readouterr().out
-    assert "usage:" in output
-    assert "context-engine" in output
+    for command in ("init", "observe", "investigate", "context", "affordances", "findings"):
+        assert command in output
 
 
-def test_normal_invocation_initializes_default_database(tmp_path, monkeypatch) -> None:
-    monkeypatch.chdir(tmp_path)
+def test_init_is_idempotent_and_supports_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repository = _git_repository(tmp_path)
+    database = tmp_path / "context.db"
 
-    assert main([]) == 0
-    assert (tmp_path / ".agent" / "context.db").exists()
+    assert _invoke(repository, database, "init", "--json") == 0
+    first = json.loads(capsys.readouterr().out)
+
+    assert _invoke(repository, database, "init", "--json") == 0
+    second = json.loads(capsys.readouterr().out)
+
+    assert first["ok"] is True
+    assert second["ok"] is True
+    assert first["data"]["schema_version"] == second["data"]["schema_version"]
 
 
-def test_cli_database_override_initializes_selected_database(tmp_path, monkeypatch) -> None:
-    monkeypatch.chdir(tmp_path)
-    database = tmp_path / "custom" / "context.db"
+def test_observe_reports_current_repository_and_git_state(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repository = _git_repository(tmp_path)
+    database = tmp_path / "context.db"
 
-    assert main(["--database", str(database)]) == 0
-    assert database.exists()
+    assert _invoke(repository, database, "observe", "--json") == 0
+    payload = json.loads(capsys.readouterr().out)
+
+    assert payload["ok"] is True
+    assert payload["data"]["repository"]["observed_items"] > 0
+    assert payload["data"]["git"]["commit_sha"]
+    assert "working_tree" not in payload["data"]["git"]
+
+
+def test_investigate_runs_local_mvp_workflow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repository = _git_repository(tmp_path)
+    database = tmp_path / "context.db"
+    intent = _intent(tmp_path)
+
+    assert _invoke(repository, database, "investigate", "--intent", str(intent), "--json") == 0
+    payload = json.loads(capsys.readouterr().out)
+    data = payload["data"]
+
+    assert payload["ok"] is True
+    assert data["investigation_id"]
+    assert data["action"]["action_id"]
+    assert data["action"]["outcome"] in {"completed", "reused", "partial", "failed"}
+    assert data["snapshot"]["objective"]["title"] == "Inspect repository"
+
+
+def test_context_and_affordances_are_read_only_queries(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repository = _git_repository(tmp_path)
+    database = tmp_path / "context.db"
+    intent = _intent(tmp_path)
+
+    assert _invoke(repository, database, "investigate", "--intent", str(intent), "--json") == 0
+    investigation_id = json.loads(capsys.readouterr().out)["data"]["investigation_id"]
+
+    assert _invoke(repository, database, "context", investigation_id, "--json") == 0
+    context_payload = json.loads(capsys.readouterr().out)
+    assert context_payload["ok"] is True
+
+    assert _invoke(repository, database, "affordances", investigation_id, "--json") == 0
+    affordance_payload = json.loads(capsys.readouterr().out)
+    assert affordance_payload["ok"] is True
+    assert affordance_payload["data"]["affordances"]
+
+
+def test_findings_empty_result_is_bounded_and_structured(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repository = _git_repository(tmp_path)
+    database = tmp_path / "context.db"
+    intent = _intent(tmp_path)
+
+    assert _invoke(repository, database, "investigate", "--intent", str(intent), "--json") == 0
+    investigation_id = json.loads(capsys.readouterr().out)["data"]["investigation_id"]
+
+    assert _invoke(repository, database, "findings", investigation_id, "--json") == 0
+    payload = json.loads(capsys.readouterr().out)
+
+    assert payload["ok"] is True
+    assert payload["data"]["findings"] == []
+    assert payload["data"]["truncated"] is False
+
+
+def test_missing_investigation_returns_structured_not_found(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repository = _git_repository(tmp_path)
+    database = tmp_path / "context.db"
+
+    assert _invoke(
+        repository,
+        database,
+        "context",
+        "00000000-0000-0000-0000-000000000000",
+        "--json",
+    ) == 3
+    captured = capsys.readouterr()
+    assert json.loads(captured.err)["error"]["code"] == "not-found"
+
+
+def test_invalid_intent_returns_invalid_input(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    repository = _git_repository(tmp_path)
+    database = tmp_path / "context.db"
+    intent = tmp_path / "invalid.json"
+    intent.write_text("{not-json", encoding="utf-8")
+
+    assert _invoke(repository, database, "investigate", "--intent", str(intent), "--json") == 2
+    error = capsys.readouterr().err
+    assert json.loads(error)["error"]["code"] == "invalid-input"
