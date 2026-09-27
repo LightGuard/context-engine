@@ -6,7 +6,7 @@ import sqlite3
 from datetime import datetime
 from uuid import UUID
 
-from context_engine.domain import Evidence, Finding, Observation, Provenance
+from context_engine.domain import Evidence, Finding, FindingStatus, FindingStatusChange, Observation, Provenance
 from context_engine.persistence.sqlite.database import SQLiteDatabase
 
 
@@ -170,10 +170,12 @@ class SQLiteProvenanceRepository:
     def save_finding(self, finding: Finding) -> None:
         with self.database.transaction() as connection:
             connection.execute(
-                "INSERT INTO findings (id, statement, created_at) VALUES (?, ?, ?)",
+                "INSERT INTO findings (id, statement, explanation, status, created_at) VALUES (?, ?, ?, ?, ?)",
                 (
                     _uuid(finding.id),
                     finding.statement,
+                    finding.explanation,
+                    finding.status.value,
                     finding.created_at.isoformat().replace("+00:00", "Z"),
                 ),
             )
@@ -195,11 +197,21 @@ class SQLiteProvenanceRepository:
                     """,
                     (_uuid(finding.id), _uuid(evidence_id)),
                 )
+            self._append_finding_status(
+                connection,
+                FindingStatusChange(
+                    finding_id=finding.id,
+                    new_status=finding.status,
+                    prior_status=None,
+                    changed_at=finding.created_at,
+                    evidence_ids=finding.evidence_ids,
+                ),
+            )
 
     def get_finding(self, finding_id: UUID) -> Finding | None:
         with self.database.read() as connection:
             row = connection.execute(
-                "SELECT id, statement, created_at FROM findings WHERE id = ?",
+                "SELECT id, statement, explanation, status, created_at FROM findings WHERE id = ?",
                 (_uuid(finding_id),),
             ).fetchone()
             if row is None:
@@ -215,10 +227,33 @@ class SQLiteProvenanceRepository:
         return Finding(
             id=_parse_uuid(row[0]),
             statement=row[1],
-            created_at=_timestamp(row[2]),
+            explanation=row[2],
+            status=FindingStatus(row[3]),
+            created_at=_timestamp(row[4]),
             observation_ids=tuple(_parse_uuid(value) for kind, value in support if kind == "observation"),
             evidence_ids=tuple(_parse_uuid(value) for kind, value in support if kind == "evidence"),
         )
+
+    @staticmethod
+    def _append_finding_status(connection: sqlite3.Connection, change: FindingStatusChange) -> None:
+        connection.execute(
+            """
+            INSERT INTO finding_status_history
+                (id, finding_id, prior_status, new_status, changed_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                _uuid(change.id), _uuid(change.finding_id),
+                change.prior_status.value if change.prior_status else None,
+                change.new_status.value,
+                change.changed_at.isoformat().replace("+00:00", "Z"),
+            ),
+        )
+        for evidence_id in change.evidence_ids:
+            connection.execute(
+                "INSERT INTO finding_status_evidence (history_id, evidence_id) VALUES (?, ?)",
+                (_uuid(change.id), _uuid(evidence_id)),
+            )
 
     @staticmethod
     def _insert_provenance(
