@@ -12,7 +12,7 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from uuid import NAMESPACE_URL, UUID, uuid5
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from context_engine.cli.runtime import build_runtime
 from context_engine.config import resolve_settings
@@ -398,6 +398,7 @@ def scenario_bounded_snapshot(repository: Path, database: Path) -> ScenarioMeasu
 
 
 def _fixture_baseline(root: Path) -> BaselineMeasurement:
+    started_at_utc = datetime.now(timezone.utc).isoformat()
     database = root / "context.db"
     fixture = root / "repository"
     create_fixture_repository(fixture)
@@ -411,8 +412,8 @@ def _fixture_baseline(root: Path) -> BaselineMeasurement:
     return BaselineMeasurement(
         engine_version=_engine_version(),
         source_revision=_source_revision(),
-        started_at_utc=datetime.now(timezone.utc).isoformat(),
-        run_id=str(uuid5(NAMESPACE_URL, "context-engine:baseline-run")),
+        started_at_utc=started_at_utc,
+        run_id=str(uuid4()),
         fixture={
             "kind": "deterministic-git-fixture",
             "file_count": len(FIXTURE_FILES),
