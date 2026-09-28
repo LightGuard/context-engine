@@ -33,28 +33,182 @@ uv python install 3.12
 uv sync --frozen
 ```
 
-### CLI
+### Using Context Engine
 
-Run the CLI with:
+Context Engine is currently a local CLI and SQLite-backed component. A typical workflow is:
 
-```bash
-uv run context-engine --help
-uv run context-engine --version
-```
+1. initialize the local store for a repository;
+2. observe the repository and Git state;
+3. provide a work-item intent;
+4. run an investigation;
+5. retrieve bounded context, findings, or affordances using the returned investigation ID.
 
-A normal invocation resolves configuration and initializes the configured SQLite operational database:
+### 1. Initialize
 
-```bash
-uv run context-engine
-```
-
-The equivalent module entry point is:
+From the repository you want Context Engine to reason about:
 
 ```bash
-uv run python -m context_engine --help
+uv run context-engine init
 ```
 
-### Tests
+This creates the configured SQLite database and applies any required schema migrations. The default database is `<repository>/.agent/context.db`.
+
+You can point Context Engine at another repository:
+
+```bash
+uv run context-engine --repository /path/to/repository init
+```
+
+Use `--database` when the operational store should live somewhere else.
+
+### 2. Observe the repository
+
+Run the repository and Git observers explicitly:
+
+```bash
+uv run context-engine observe
+```
+
+For agent/tool consumption, add `--json`:
+
+```bash
+uv run context-engine --json observe
+```
+
+Observation is persisted in the SQLite operational store. Repeating equivalent observation work can reuse existing durable observations.
+
+### 3. Create an investigation from a work item
+
+The investigation entry point accepts a versioned JSON work-item intent. For example, save this as `intent.json`:
+
+```json
+{
+  "schema_version": 1,
+  "provider": "local",
+  "work_item_id": "example-001",
+  "title": "Process payment",
+  "description": "Understand the repository behavior involved in processing a payment.",
+  "acceptance_criteria": [
+    {
+      "id": "criterion-1",
+      "text": "Identify the relevant payment behavior."
+    }
+  ],
+  "metadata": {}
+}
+```
+
+Then run:
+
+```bash
+uv run context-engine investigate --intent intent.json
+```
+
+The result includes an `investigation_id`, the repository/Git state used for the investigation, generated affordances, the action result, and an initial bounded context snapshot.
+
+For an agent pipeline that already has the JSON in memory, use stdin instead:
+
+```bash
+cat intent.json | uv run context-engine investigate --intent -
+```
+
+### 4. Retrieve bounded context
+
+Use the `investigation_id` returned by `investigate`:
+
+```bash
+uv run context-engine context <investigation-id>
+```
+
+The default context budget is 1200 approximate tokens. To request a smaller bound:
+
+```bash
+uv run context-engine context <investigation-id> --budget 600
+```
+
+Use `--json` for deterministic machine-readable output:
+
+```bash
+uv run context-engine --json context <investigation-id> --budget 600
+```
+
+The snapshot is a projection of durable state; it is not the canonical store.
+
+### 5. Retrieve findings and affordances separately
+
+Findings:
+
+```bash
+uv run context-engine findings <investigation-id>
+uv run context-engine --json findings <investigation-id>
+```
+
+You can filter findings by status (`unresolved`, `confirmed`, or `rejected`) and limit the number returned:
+
+```bash
+uv run context-engine findings <investigation-id> --status unresolved --limit 10
+```
+
+Affordances:
+
+```bash
+uv run context-engine affordances <investigation-id>
+uv run context-engine --json affordances <investigation-id> --limit 5
+```
+
+Affordances describe grounded next actions; they are not autonomous execution.
+
+### Configuration
+
+Runtime configuration has this precedence, from lowest to highest:
+
+1. application defaults;
+2. optional `.context-engine.toml`;
+3. environment variables;
+4. CLI options.
+
+The repository setting can be supplied as `--repository`, `CONTEXT_ENGINE_REPOSITORY`, or configuration key `repository`. The database setting can be supplied as `--database`, `CONTEXT_ENGINE_DATABASE`, or configuration key `database`.
+
+The CLI options take precedence.
+
+### Measure context efficiency
+
+The MVP includes a repeatable baseline collector. It creates its own deterministic fixture and does not require an LLM, ADO, MCP, or network services.
+
+Run the CI-comparable fixture baseline locally:
+
+```bash
+uv run python scripts/context_efficiency_baseline.py
+```
+
+Write the machine-readable result to a JSON file:
+
+```bash
+uv run python scripts/context_efficiency_baseline.py --output context-efficiency-baseline.json
+```
+
+To also measure the current repository, pass `--repository`. That result is explicitly informational and should not be compared directly with the deterministic fixture across runs:
+
+```bash
+uv run python scripts/context_efficiency_baseline.py --repository .
+```
+
+The baseline measures serialized size, the deterministic approximate token estimate, context budget usage, included/excluded context, findings/knowledge counts, and repeated-work reuse. Timing is informational; the baseline does not define a performance or reduction target.
+
+### Command reference
+
+```text
+context-engine init
+context-engine observe
+context-engine investigate --intent <path-or-stdin>
+context-engine context <investigation-id> [--budget <tokens>]
+context-engine findings <investigation-id> [--status <status>] [--limit <count>]
+context-engine affordances <investigation-id> [--limit <count>]
+```
+
+Run `uv run context-engine --help` or `uv run context-engine <command> --help` for the authoritative command-line help.
+
+## Tests
 
 Run the test suite with:
 
