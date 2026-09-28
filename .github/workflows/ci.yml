@@ -35,3 +35,12 @@ jobs:
 
       - name: Smoke test CLI
         run: uv run context-engine --help
+
+      - name: Collect context-efficiency baseline
+        run: uv run python scripts/context_efficiency_baseline.py --output context-efficiency-baseline.json
+
+      - name: Upload context-efficiency baseline
+        uses: actions/upload-artifact@v4
+        with:
+          name: context-efficiency-baseline
+          path: context-efficiency-baseline.json
