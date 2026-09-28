@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import replace
-
 from context_engine.context import ContextBudget, ContextSnapshotProjector
 from context_engine.measurement import (
     BASELINE_SCHEMA_VERSION,
