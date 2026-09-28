@@ -171,6 +171,30 @@ The repository setting can be supplied as `--repository`, `CONTEXT_ENGINE_REPOSI
 
 The CLI options take precedence.
 
+### Measure context efficiency
+
+The MVP includes a repeatable baseline collector. It creates its own deterministic fixture and does not require an LLM, ADO, MCP, or network services.
+
+Run the CI-comparable fixture baseline locally:
+
+```bash
+uv run python scripts/context_efficiency_baseline.py
+```
+
+Write the machine-readable result to a JSON file:
+
+```bash
+uv run python scripts/context_efficiency_baseline.py --output context-efficiency-baseline.json
+```
+
+To also measure the current repository, pass `--repository`. That result is explicitly informational and should not be compared directly with the deterministic fixture across runs:
+
+```bash
+uv run python scripts/context_efficiency_baseline.py --repository .
+```
+
+The baseline measures serialized size, the deterministic approximate token estimate, context budget usage, included/excluded context, findings/knowledge counts, and repeated-work reuse. Timing is informational; the baseline does not define a performance or reduction target.
+
 ### Command reference
 
 ```text
