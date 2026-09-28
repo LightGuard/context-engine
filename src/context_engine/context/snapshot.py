@@ -159,6 +159,53 @@ class ContextSnapshotProjector:
         budget_meta["estimated_tokens"] = estimated
         return snapshot
 
+    def available_representation(self, context: SnapshotContext) -> dict[str, object]:
+        """Return the pre-budget candidates consumed by the snapshot projector.
+
+        This is a measurement/diagnostic view of the same candidates used by
+        project(). It does not select additional context or mutate state.
+        """
+        objective = self._objective(context.investigation)
+        records = {
+            "unknowns": tuple(sorted(context.unknowns, key=lambda x: str(x.id))),
+            "open_questions": tuple(sorted(context.open_questions, key=lambda x: str(x.id))),
+            "findings": tuple(sorted(context.findings, key=lambda x: str(x.id))),
+            "facts": tuple(sorted(context.facts, key=lambda x: str(x.id))),
+            "hypotheses": tuple(sorted(context.hypotheses, key=lambda x: str(x.id))),
+            "evidence": self._relevant_evidence(context),
+            "affordances": tuple(sorted(context.affordances, key=lambda x: str(x.id))),
+            "provenance": self._provenance_records(context),
+        }
+        serializers = {
+            "unknowns": self._knowledge,
+            "open_questions": self._question,
+            "findings": self._finding,
+            "facts": self._knowledge,
+            "hypotheses": self._knowledge,
+            "evidence": self._evidence,
+            "affordances": lambda x: x.as_dict(),
+            "provenance": lambda x: x,
+        }
+        return {
+            "objective": objective,
+            "state": context.state.value,
+            **{
+                name: [serializers[name](value) for value in values]
+                for name, values in records.items()
+            },
+        }
+
+    @staticmethod
+    def estimate_tokens(value: object) -> int:
+        """Estimate tokens using the deterministic MVP estimator."""
+        data = json.dumps(
+            value,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+        ).encode()
+        return (len(data) + 3) // 4
+
     @staticmethod
     def _fits(core, selected, omitted, budget) -> bool:
         payload = dict(core)
@@ -170,12 +217,11 @@ class ContextSnapshotProjector:
             "omitted_counts": {key: value for key, value in omitted.items() if value},
             "estimator_version": budget.estimator_version,
         }
-        return ContextSnapshotProjector._estimate(payload) <= budget.max_tokens
+        return ContextSnapshotProjector.estimate_tokens(payload) <= budget.max_tokens
 
     @staticmethod
     def _estimate(value: object) -> int:
-        data = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
-        return (len(data) + 3) // 4
+        return ContextSnapshotProjector.estimate_tokens(value)
 
     @staticmethod
     def _objective(investigation: Investigation) -> dict[str, object]:
