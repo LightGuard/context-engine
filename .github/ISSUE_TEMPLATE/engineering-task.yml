@@ -1,0 +1,121 @@
+name: Engineering task
+description: Propose a scoped bug fix, enhancement, or engineering change.
+title: "[Engineering]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the smallest coherent change that solves the problem. Preserve evidence,
+        provenance, explicit uncertainty, and the repository's architectural boundaries.
+
+  - type: dropdown
+    id: change_type
+    attributes:
+      label: Change type
+      options:
+        - Bug fix
+        - Enhancement
+        - Refactor
+        - Investigation
+        - Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is wrong, missing, or difficult today? Describe the user or engineering impact.
+      placeholder: Explain the current behavior and why it needs to change.
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and reproduction
+      description: Include commands, errors, observed behavior, logs, or links that ground the issue.
+      placeholder: |
+        Steps to reproduce:
+        1.
+        2.
+
+        Observed result:
+
+        Expected result:
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Define the smallest vertical slice that should be implemented.
+      placeholder: List the behavior and repository surfaces included in this issue.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance criteria
+      description: Use externally observable, verifiable outcomes.
+      value: |
+        - [ ]
+        - [ ]
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Reference prerequisite issues, components, or decisions. Write "None" when there are no dependencies.
+      placeholder: "Depends on #..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Out of scope
+      description: Identify adjacent work that this issue must not pull into the implementation.
+      placeholder: List excluded behavior or future capabilities.
+    validations:
+      required: true
+
+  - type: textarea
+    id: testing_requirements
+    attributes:
+      label: Testing requirements
+      description: |
+        Classify every category as Required, N/A, or Deferred. Give a reason for N/A,
+        and identify the owning issue for Deferred work.
+      value: |
+        - [ ] **Happy path** — 
+        - [ ] **Exceptional/failure paths** — 
+        - [ ] **Edge cases** — 
+        - [ ] **Domain invariants** — 
+        - [ ] **Persistence round-trip** — 
+        - [ ] **Failure atomicity** — 
+        - [ ] **Determinism** — 
+        - [ ] **Idempotency/deduplication** — 
+        - [ ] **Historical behavior** — 
+        - [ ] **Architecture conformance** — 
+        - [ ] **Migration compatibility** — 
+        - [ ] **Integration/walking-skeleton behavior** — 
+        - [ ] **Concurrency** — 
+        - [ ] **Security/privacy/data minimization** — 
+        - [ ] **Performance/scale** — 
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: readiness
+    attributes:
+      label: Readiness
+      options:
+        - label: I searched existing issues for duplicates.
+          required: true
+        - label: I reviewed the current implementation before proposing this change.
+          required: true
+        - label: This issue does not include secrets, credentials, or sensitive client data.
+          required: true
