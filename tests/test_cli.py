@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -100,9 +102,105 @@ def test_observe_reports_current_repository_and_git_state(tmp_path: Path, capsys
     payload = json.loads(capsys.readouterr().out)
 
     assert payload["ok"] is True
+    assert payload["data"]["database"] == str(database.resolve())
     assert payload["data"]["repository"]["observed_items"] > 0
+    assert payload["data"]["repository"]["observation_id"]
     assert payload["data"]["git"]["commit_sha"]
+    assert payload["data"]["git"]["observation_id"]
     assert "working_tree" not in payload["data"]["git"]
+
+
+def test_observe_subprocess_persists_reported_observations_and_reuses_git_state(
+    tmp_path: Path,
+) -> None:
+    repository = _git_repository(tmp_path)
+    database = (repository / ".agent" / "context.db").resolve()
+    command = [
+        sys.executable,
+        "-c",
+        "from context_engine.cli.main import main; raise SystemExit(main())",
+        "--repository",
+        str(repository),
+        "observe",
+        "--json",
+    ]
+
+    first_process = subprocess.run(
+        command,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert first_process.returncode == 0, first_process.stderr
+    first = json.loads(first_process.stdout)["data"]
+    assert first["database"] == str(database)
+    assert first["git"]["reused"] is False
+
+    second_process = subprocess.run(
+        command,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert second_process.returncode == 0, second_process.stderr
+    second = json.loads(second_process.stdout)["data"]
+    assert second["database"] == str(database)
+    assert second["git"]["reused"] is True
+    assert second["git"]["observation_id"] == first["git"]["observation_id"]
+
+    with sqlite3.connect(database) as connection:
+        for result, observer_type in (
+            (first["repository"], "repository"),
+            (first["git"], "git"),
+        ):
+            observation = connection.execute(
+                """
+                SELECT o.observer_type, p.source_type, p.repository_id, p.repository_state
+                FROM observations o
+                JOIN observation_provenance p ON p.observation_id = o.id
+                WHERE o.id = ?
+                """,
+                (result["observation_id"],),
+            ).fetchone()
+            assert observation is not None
+            assert observation[0] == observer_type
+            assert observation[1] in {"repository_observer", "git_observer"}
+            assert observation[2]
+            assert observation[3]
+
+        assert connection.execute(
+            "SELECT COUNT(*) FROM observations WHERE observer_type = 'git'"
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT COUNT(*) FROM observations WHERE observer_type = 'repository'"
+        ).fetchone()[0] == 2
+
+
+def test_observe_persistence_failure_returns_operational_error(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repository = _git_repository(tmp_path)
+    database = tmp_path / "context.db"
+    assert _invoke(repository, database, "init") == 0
+    capsys.readouterr()
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """
+            CREATE TRIGGER reject_observations
+            BEFORE INSERT ON observations
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated observation write failure');
+            END
+            """
+        )
+
+    assert _invoke(repository, database, "observe", "--json") == 4
+    error = json.loads(capsys.readouterr().err)
+    assert error["ok"] is False
+    assert error["error"]["code"] == "operational-error"
+    assert "simulated observation write failure" in error["error"]["message"]
 
 
 def test_investigate_runs_local_mvp_workflow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

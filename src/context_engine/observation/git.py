@@ -47,7 +47,11 @@ class ObservationStore(Protocol):
         investigation_ids: tuple[UUID, ...] = (),
     ) -> None: ...
 
-    def has_observation_state(self, repository_id: str, repository_state: str) -> bool: ...
+    def find_git_observation(
+        self,
+        repository_id: str,
+        repository_state: str,
+    ) -> UUID | None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +64,7 @@ class GitChangedFile:
 
 @dataclass(frozen=True, slots=True)
 class GitObservationResult:
-    observation_id: UUID | None
+    observation_id: UUID
     repository_id: str
     repository_state: str
     commit_sha: str
@@ -117,9 +121,13 @@ class GitObserver:
             json.dumps(state_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
 
-        if self.observation_store.has_observation_state(repository_id, repository_state):
+        existing_observation_id = self.observation_store.find_git_observation(
+            repository_id,
+            repository_state,
+        )
+        if existing_observation_id is not None:
             return GitObservationResult(
-                observation_id=None,
+                observation_id=existing_observation_id,
                 repository_id=repository_id,
                 repository_state=repository_state,
                 commit_sha=commit_sha,

@@ -56,14 +56,24 @@ class SQLiteProvenanceRepository:
                     (_uuid(observation.id), _uuid(investigation_id)),
                 )
 
-    def has_observation_state(self, repository_id: str, repository_state: str) -> bool:
+    def find_git_observation(
+        self,
+        repository_id: str,
+        repository_state: str,
+    ) -> UUID | None:
         with self.database.read() as connection:
-            return connection.execute(
-                """SELECT 1 FROM observation_provenance
-                   WHERE source_type = 'git_observer'
-                     AND repository_id = ? AND repository_state = ? LIMIT 1""",
+            row = connection.execute(
+                """SELECT op.observation_id
+                   FROM observation_provenance op
+                   JOIN observations o ON o.id = op.observation_id
+                   WHERE op.source_type = 'git_observer'
+                     AND op.repository_id = ? AND op.repository_state = ?
+                     AND o.observer_type = 'git'
+                   ORDER BY op.observation_id
+                   LIMIT 1""",
                 (repository_id, repository_state),
-            ).fetchone() is not None
+            ).fetchone()
+        return _parse_uuid(row[0]) if row else None
 
     def get_observation(self, observation_id: UUID) -> Observation | None:
         with self.database.read() as connection:

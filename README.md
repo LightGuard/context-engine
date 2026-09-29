@@ -75,7 +75,20 @@ For agent/tool consumption, add `--json`:
 uv run context-engine --json observe
 ```
 
-Observation is persisted in the SQLite operational store. Repeating equivalent observation work can reuse existing durable observations.
+Observation is persisted in the SQLite operational store. The result reports the resolved `database` path and the `observation_id` for each observer; use those values to verify the exact records written. The Git observer reports the existing ID and `"reused": true` when unchanged state is found.
+
+The default store is `<repository>/.agent/context.db`. Relative `--database` paths are resolved against the resolved `--repository` path, not the shell's working directory. When changing `--repository`, use the path reported by `observe` rather than assuming another invocation targets the same database.
+
+For example, after `context-engine --repository /path/to/repository --database ../state/context.db observe --json`, query the reported IDs in the reported database:
+
+```sql
+SELECT o.id, o.observer_type, p.source_type, p.repository_id, p.repository_state
+FROM observations AS o
+JOIN observation_provenance AS p ON p.observation_id = o.id
+WHERE o.id IN ('<repository.observation_id>', '<git.observation_id>');
+```
+
+Both IDs should have an `observations` row and at least one matching provenance row after the command exits.
 
 ### 3. Create an investigation from a work item
 

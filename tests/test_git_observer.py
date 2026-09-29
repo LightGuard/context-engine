@@ -124,7 +124,8 @@ def test_unchanged_state_is_reused(tmp_path, stores):
 
     assert first.reused_existing_observation is False
     assert second.reused_existing_observation is True
-    assert second.observation_id is None
+    assert second.observation_id == first.observation_id
+    assert stores[1].get_observation(second.observation_id) is not None
     with stores[2].read() as connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM observations WHERE observer_type = 'git'"

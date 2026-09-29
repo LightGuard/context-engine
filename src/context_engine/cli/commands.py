@@ -25,13 +25,16 @@ def observe(runtime: CliRuntime) -> dict[str, object]:
     repository = runtime.repository_observer.observe()
     git = runtime.git_observer.observe()
     return {
+        "database": str(runtime.settings.database),
         "repository": {
+            "observation_id": str(repository.observation_id),
             "repository_id": repository.repository_id,
             "repository_state": repository.repository_state,
             "observed_items": len(repository.entity_ids),
             "failure_count": len(repository.failure_evidence_ids),
         },
         "git": {
+            "observation_id": str(git.observation_id),
             "repository_id": git.repository_id,
             "repository_state": git.repository_state,
             "commit_sha": git.commit_sha,
