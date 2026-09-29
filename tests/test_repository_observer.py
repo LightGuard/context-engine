@@ -114,7 +114,11 @@ def test_directory_symlink_is_recorded_but_not_followed(tmp_path, stores):
     target.mkdir()
     (target / "secret.txt").write_text("secret", encoding="utf-8")
     root.mkdir()
-    (root / "link").symlink_to(target, target_is_directory=True)
+    link_path = root / "link"
+    try:
+        link_path.symlink_to(target, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"directory symlinks are unavailable: {exc}")
 
     result = build_observer(root, stores).observe()
     graph, _, _ = stores
