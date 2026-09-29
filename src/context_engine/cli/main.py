@@ -123,10 +123,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         emit_error("invalid-input", str(exc), as_json=getattr(args, "json", False))
         return EXIT_INVALID_INPUT
     except LookupError as exc:
-        emit_error("not-found", str(exc), as_json=args.json)
+        emit_error("not-found", str(exc), as_json=getattr(args, "json", False))
         return EXIT_UNAVAILABLE
     except RuntimeError as exc:
-        emit_error("operational-error", str(exc), as_json=args.json)
+        emit_error("operational-error", str(exc), as_json=getattr(args, "json", False))
         return EXIT_OPERATIONAL
 
 

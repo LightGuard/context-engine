@@ -274,6 +274,25 @@ def test_missing_investigation_returns_structured_not_found(
     assert json.loads(captured.err)["error"]["code"] == "not-found"
 
 
+def test_missing_investigation_returns_human_error_without_json_option(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repository = _git_repository(tmp_path)
+    database = tmp_path / "context.db"
+
+    assert _invoke(
+        repository,
+        database,
+        "context",
+        "00000000-0000-0000-0000-000000000000",
+    ) == 3
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "context-engine error: investigation" in captured.err
+    assert "was not found" in captured.err
+
+
 def test_invalid_intent_returns_invalid_input(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     repository = _git_repository(tmp_path)
     database = tmp_path / "context.db"
