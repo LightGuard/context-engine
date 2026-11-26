@@ -1,0 +1,40 @@
+name: Relatedb .NET spike
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: relatedb-spike-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: spikes/relatedb
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.100
+
+      - name: Prepare pinned Relatedb package
+        run: bash scripts/prepare-relatedb-package.sh
+
+      - name: Restore dependencies
+        run: dotnet restore --locked-mode --runtime linux-x64
+
+      - name: Run tests, TRX reporting, and code coverage
+        run: dotnet test tests/RelatedbSpike.Tests/RelatedbSpike.Tests.csproj --no-restore --runtime linux-x64 -- --report-trx --coverage --coverage-output-format cobertura
+
+      - name: Upload test reports and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatedb-spike-test-results
+          path: spikes/relatedb/**/TestResults/**
+          if-no-files-found: warn
