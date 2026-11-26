@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/RelatedbSpike.Core/RelatedbSpike.Core.csproj" />
+    <ProjectReference Include="../../src/RelatedbSpike.Adapters.Relatedb/RelatedbSpike.Adapters.Relatedb.csproj" />
+    <PackageReference Include="Microsoft.Testing.Platform.MSBuild" PrivateAssets="all" />
+    <PackageReference Include="TngTech.ArchUnitNET" />
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+</Project>

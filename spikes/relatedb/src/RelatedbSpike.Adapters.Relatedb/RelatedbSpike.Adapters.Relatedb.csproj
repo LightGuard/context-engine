@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../RelatedbSpike.Core/RelatedbSpike.Core.csproj" />
+    <PackageReference Include="Relate.Net" />
+  </ItemGroup>
+</Project>

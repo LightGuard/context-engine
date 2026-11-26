@@ -24,6 +24,10 @@ Build a Python-backed context engine that gives coding agents durable, provenanc
 
 Context Engine targets Python 3.12+ and uses uv for project and environment management.
 
+The isolated Relatedb .NET feasibility spike is documented in
+[`spikes/relatedb/README.md`](spikes/relatedb/README.md); it does not add
+production OKF projects or abstractions.
+
 ### Setup
 
 Install Python 3.12 and sync the project:

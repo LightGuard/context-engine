@@ -219,3 +219,9 @@ __marimo__/
 
 # Context Engine runtime state
 .agent/
+
+# Relatedb .NET spike build outputs and locally fetched release package
+/spikes/relatedb/**/bin/
+/spikes/relatedb/**/obj/
+/spikes/relatedb/**/TestResults/
+/spikes/relatedb/.packages/
